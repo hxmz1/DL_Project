@@ -10,9 +10,9 @@
 | DVC reproducibility | `dvc repro` works | DVC repro completed all stages | PASS | Lock file generated |
 | DVC local remote | Push/pull storage works locally | 23 files pushed | PASS | Local `dvc-storage` remote configured |
 | External remote | Cloud remote if credentials exist | No external credentials supplied | BLOCKED | No cloud remote claimed |
-| pytest | Automated tests pass | 10 tests passed | PASS | Includes passing and corrupted fixtures |
-| Git | Repository initialized and status visible | Git repository initialized | PASS | Commit/tag pending finalization |
-| `task3` tag | Required tag exists | Git tag `task3` exists at commit `d9dcc2e` | PASS | No push was performed |
+| pytest | Automated tests pass | 21 tests passed | PASS | Includes passing and corrupted fixtures plus split/leakage tests |
+| Git | Repository initialized and status visible | Git repository initialized | PASS | Final correction commit and branch publication pending |
+| `task3` tag | Required tag exists | Tag `task3` currently targets `ecec1c6` | PARTIAL | The final corrected commit is not yet tagged; moving the tag requires explicit authorization |
 | CI workflow | Workflow exists and is fixture-only | `.github/workflows/ci.yml` exists | PASS config / BLOCKED execution | GitHub run not executed here |
-| PDF | Professional 10-15 page report | `reports/TASK3_REPORT.pdf`, 14 pages verified with pypdf | PASS | PDF page count is within 10-15 |
+| PDF | Professional 10-15 page report | `reports/TASK3_REPORT.pdf`, 15 pages verified with pypdf | PASS | PDF page count is within 10-15 |
 | Fusion model | Not trained or evaluated unless verified | Proposal only | PASS limitation | No fabricated metrics |

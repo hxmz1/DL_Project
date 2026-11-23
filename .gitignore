@@ -29,4 +29,13 @@ logs/
 .dvc/cache/
 .dvc/tmp/
 dvc-storage/
-.dvcignore
+
+# generated pipeline artifacts (tracked by DVC)
+reports/*_report.json
+reports/pipeline_summary.json
+reports/multimodal_alignment_report.json
+reports/multimodal_alignment_report.md
+reports/kaggle_ingestion_report.json
+reports/onet_ingestion_report.json
+reports/onet_consistency_report.json
+reports/onet_preparation_report.json

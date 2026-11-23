@@ -58,6 +58,22 @@ dvc push
 dvc pull
 ```
 
+To reproduce with Google Drive after the repository owner has configured credentials:
+
+```powershell
+dvc remote add -d gdrive gdrive://GOOGLE_DRIVE_FOLDER_ID
+dvc remote modify gdrive gdrive_acknowledge_abuse true
+dvc push
+dvc pull
+```
+
+Do not place OAuth tokens or Google credentials in the repository. The first `dvc pull` or
+`dvc push` may open a secure browser authentication flow.
+
+The DVC pipeline stages are isolated: Kaggle/O*NET ingestion, O*NET consistency validation,
+quality validation, preprocessing, candidate-ID splitting, and semantic alignment. A
+candidate split writes only to `data/processed/splits/`.
+
 The repository uses a local DVC remote named `dvc-storage`. For an external remote:
 
 ```powershell
@@ -79,6 +95,7 @@ make lint
 ## CI
 
 `.github/workflows/ci.yml` installs dependencies, runs linting and pytest, and performs fixture-only quality checks. A workflow file does not prove that GitHub Actions passed; GitHub execution must be verified in the repository Actions page.
+CI also executes `scripts/run_fixture_pipeline.py`, which creates split artifacts only in a temporary directory and must not access production raw data.
 
 ## Data layout
 

@@ -121,8 +121,12 @@ stages:
       md5: dcc5ba7aafa58c1fca09a22f3779f984
       size: 3006
   validation:
-    cmd: python -m src.pipeline.run_pipeline --quick
+    cmd: python -m src.validation.run_validation
     deps:
+    - path: configs/params.yaml
+      hash: md5
+      md5: 0fb8f3686cb9b3de26637c25e26ccb0b
+      size: 4102
     - path: data/interim/kaggle/resumes.csv
       hash: md5
       md5: 4531f8b97d6406202c647e3ab9f9e606
@@ -143,14 +147,30 @@ stages:
       hash: md5
       md5: 99599a2eabca7013f982b9874968e52c
       size: 3497880
-    outs:
-    - path: reports/pipeline_summary.json
+    - path: src/validation/data_quality.py
       hash: md5
-      md5: 36c7b92e06c0aaca883fb84b6515959c
-      size: 49966
+      md5: cbdbf33c1b6c5cf697b077b885496908
+      size: 8125
+    - path: src/validation/run_validation.py
+      hash: md5
+      md5: db99a67068d5e1beaa89a7224c388cc2
+      size: 3175
+    outs:
+    - path: reports/data_quality_report.json
+      hash: md5
+      md5: b2b3799baeb7277d2c527f3abe4f81c0
+      size: 3415
+    - path: reports/stage_validation_report.json
+      hash: md5
+      md5: 15ff2450b11c092b8ae8030bda95f101
+      size: 1085
   preprocessing:
-    cmd: python -m src.pipeline.run_pipeline --quick
+    cmd: python -m src.preprocessing.text_preprocessing
     deps:
+    - path: configs/params.yaml
+      hash: md5
+      md5: 0fb8f3686cb9b3de26637c25e26ccb0b
+      size: 4102
     - path: data/interim/kaggle/resumes.csv
       hash: md5
       md5: 4531f8b97d6406202c647e3ab9f9e606
@@ -159,6 +179,10 @@ stages:
       hash: md5
       md5: 0add9add81ff5939ff6c2860dbc34909
       size: 268033
+    - path: src/preprocessing/text_preprocessing.py
+      hash: md5
+      md5: bdf8b5d9b7b029be6d3b4347863f41b4
+      size: 3160
     outs:
     - path: data/processed/structured
       hash: md5
@@ -174,8 +198,12 @@ stages:
       md5: ce3de9609e92626d64e9ee6f9fdd639e
       size: 366
   alignment:
-    cmd: python -m src.pipeline.run_pipeline --quick
+    cmd: python -m src.alignment.occupation_alignment
     deps:
+    - path: configs/params.yaml
+      hash: md5
+      md5: 0fb8f3686cb9b3de26637c25e26ccb0b
+      size: 4102
     - path: data/interim/kaggle/resumes.csv
       hash: md5
       md5: 4531f8b97d6406202c647e3ab9f9e606
@@ -184,6 +212,10 @@ stages:
       hash: md5
       md5: 0add9add81ff5939ff6c2860dbc34909
       size: 268033
+    - path: src/alignment/occupation_alignment.py
+      hash: md5
+      md5: 4110c487bfe5850de09b905119bda377
+      size: 6645
     outs:
     - path: reports/multimodal_alignment_report.json
       hash: md5
@@ -193,3 +225,35 @@ stages:
       hash: md5
       md5: aa19e87484f6c30a579c6c51e1501e6e
       size: 2147
+  candidate_split:
+    cmd: python -m src.preprocessing.data_split
+    deps:
+    - path: configs/params.yaml
+      hash: md5
+      md5: 0fb8f3686cb9b3de26637c25e26ccb0b
+      size: 4102
+    - path: data/interim/kaggle/resumes.csv
+      hash: md5
+      md5: 4531f8b97d6406202c647e3ab9f9e606
+      size: 56239062
+    - path: src/preprocessing/data_split.py
+      hash: md5
+      md5: 4be788818ec4aa4bf8a8d564c1178c1c
+      size: 8391
+    outs:
+    - path: data/processed/splits/split_statistics.json
+      hash: md5
+      md5: 9fa8d8e959173f9887a9775a9f42dff9
+      size: 2308
+    - path: data/processed/splits/test.csv
+      hash: md5
+      md5: d5b9787b0117a7b34d2de935b5f7c214
+      size: 8675434
+    - path: data/processed/splits/train.csv
+      hash: md5
+      md5: 28774af4962362505a3461095c36c4b9
+      size: 39346399
+    - path: data/processed/splits/validation.csv
+      hash: md5
+      md5: 044870370bb7e85ccca47222b9593106
+      size: 8217307

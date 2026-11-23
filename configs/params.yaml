@@ -29,6 +29,10 @@ kaggle:
     max_missing_value_rate: 0.05
     max_duplicate_rate: 0.0
     max_blank_text_rate: 0.02
+    id_dtype: "integer"
+    text_dtype: "string"
+    valid_categories: null
+    duplicate_text_is_critical: false
   output_file: "data/interim/kaggle/resumes.csv"
   report_file: "reports/kaggle_ingestion_report.json"
 
@@ -73,6 +77,21 @@ onet:
     max_missing_value_rate: 0.10
     max_duplicate_rate: 0.01
     max_invalid_code_rate: 0.01
+    legitimate_blank_fields:
+      essential_skills:
+        - "Recommend Suppress"
+        - "Not Relevant"
+        - "N"
+        - "Standard Error"
+        - "Lower CI Bound"
+        - "Upper CI Bound"
+      task_statements:
+        - "Incumbents Responding"
+    numeric_ranges:
+      essential_skills:
+        "Data Value": [0.0, 5.0]
+      task_statements:
+        "Incumbents Responding": [0.0, null]
 
 validation:
   warn_on_missing_value_rate: 0.02

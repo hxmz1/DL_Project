@@ -24,6 +24,8 @@ Python 3.11, pandas, PyYAML, pytest, DVC, Ruff, and ReportLab were used. Pandas 
 
 The pipeline verified Kaggle unique IDs, schema, missing values, duplicate rows, and 24 categories. O*NET validation verified schemas, SOC patterns, referential integrity, occupation titles, and duplicate keys. Passing and corrupt fixtures cover both expected outcomes. CI is fixture-only and does not claim GitHub execution.
 
+The candidate split uses fixed seed 42, candidate IDs and normalized resume text as non-overlap units. It writes train, validation and test CSV files plus a statistics JSON under `data/processed/splits/`. Rare categories are explicitly handled; duplicate IDs or duplicate text across splits cause validation failure.
+
 ## 6. Fusion literature review
 
 Early fusion concatenates or combines features before the model. It is simple but sensitive to missing modalities and scaling. Late fusion combines unimodal predictions and is robust to missing modalities but weak at cross-modal interactions. Intermediate/hybrid fusion learns modality representations and fuses them in latent space.
@@ -32,16 +34,16 @@ Concatenation is simple and interpretable. Weighted sums/products are efficient 
 
 ## 7. Comparative table
 
-| Approach | Principle | Advantages | Limitations | Conditions |
-|---|---|---|---|---|
-| Early fusion | Concatenate/merge features | Simple, low latency | Alignment, scaling, missing modalities | Aligned low-volume data |
-| Late fusion | Combine unimodal outputs | Robust, interpretable | Weak cross-modal interaction | Independent modalities |
-| Intermediate | Fuse latent representations | Rich interactions | Higher tuning cost | Defensible paired samples |
-| GMU/FiLM | Gating or conditioning | Adaptive information flow | Potential overfitting | Sufficient paired data |
-| TFN/LMF/MCB/MFB | Bilinear/compact tensors | Expressive interaction | Tensor cost or approximation | Moderate hardware/data |
-| Cross-attention/Transformers | Cross-modal token attention | Strong interaction | Data/hardware intensive | Large paired corpora |
-| Bottlenecks/CLIP | Limited exchange or contrastive shared space | Efficient or aligned | Requires suitable pairing | Retrieval/alignment studies |
-| Graph fusion | Relational graph | Explicit occupational structure | Complex construction | Verified entities/relations |
+| Approach | Principle | Advantages | Limitations | Conditions | References |
+|---|---|---|---|---|---|
+| Early fusion | Concatenate/merge features | Simple, low latency | Alignment, scaling, missing modalities | Aligned low-volume data | [1] |
+| Late fusion | Combine unimodal outputs | Robust, interpretable | Weak cross-modal interaction | Independent modalities | [1] |
+| Intermediate | Fuse latent representations | Rich interactions | Higher tuning cost | Defensible paired samples | [1] |
+| GMU/FiLM | Gating or conditioning | Adaptive information flow | Potential overfitting | Sufficient paired data | [4], [5] |
+| TFN/LMF/MCB/MFB | Bilinear/compact tensors | Expressive interaction | Tensor cost or approximation | Moderate hardware/data | [2], [3], [1] |
+| Cross-attention/Transformers | Cross-modal token attention | Strong interaction | Data/hardware intensive | Large paired corpora | [6] |
+| Bottlenecks/CLIP | Limited exchange or contrastive shared space | Efficient or aligned | Requires suitable pairing | Retrieval/alignment studies | [7], [8] |
+| Graph fusion | Relational graph | Explicit occupational structure | Complex construction | Verified entities/relations | [1] |
 
 ## 8. Project-specific fusion choice
 
@@ -52,6 +54,10 @@ The project-specific recommendation is not a large transformer fusion system. Us
 ## 9. Proposed architecture
 
 Candidate text is encoded as `h_t = TextEncoder(x_t)`, projected to `z_t = W_t h_t + b_t`. Optional structured features are encoded as `h_s = MLP(x_s)`, projected to `z_s = W_s h_s + b_s`. The fusion baseline computes `z = [z_t; z_s]` or a gated combination `z = g⊙z_t +(1-g)⊙z_s`. The classifier produces `p(y|x)=softmax(W_c z+b_c)`.
+
+The text branch uses a compact pretrained transformer such as DistilBERT, with 512-token truncation or chunked pooling. A frozen encoder is used for the first experiment, and the final transformer block plus projection may be fine-tuned with a lower learning rate.
+
+The O*NET branch normalizes descriptions, skills and tasks by SOC code and embeds them through TF-IDF for a transparent baseline or a dense sentence encoder for retrieval. A CV retrieves top-k occupations; retrieved text is auxiliary context and is not candidate ground truth.
 
 Cross-entropy is the primary supervised loss. Auxiliary losses may include contrastive candidate/context alignment and graph regularization, but only with verified pairs. Missing modalities use modality masks and a text-only fallback. Evaluate against text-only and late-fusion baselines, not headline fusion metrics alone.
 
@@ -69,4 +75,24 @@ The normal pipeline, DVC reproduction, DVC local push, and pytest suite were exe
 
 ## 13. References
 
-The project report uses the following categories of sources: official Kaggle and O*NET dataset descriptions supplied in the assignment, DVC and Git documentation, and established multimodal-fusion surveys/architectures. Bibliographic entries for the assignment's named papers should be inserted only from the official assignment and verified publication metadata. No invented references are included.
+## References
+
+[1] T. Baltrušaitis, C. Ahuja, and L.-P. Morency, "Multimodal Machine Learning: A Survey and Taxonomy," IEEE TPAMI, 2019.
+
+[2] A. Zadeh et al., "Tensor Fusion Network for Multimodal Sentiment Analysis," EMNLP, 2017.
+
+[3] Z. Liu et al., "Efficient Low-Rank Multimodal Fusion with Modality-Specific Factors," ACL, 2018.
+
+[4] J. Arevalo et al., "Gated Multimodal Units for Information Fusion," ICLR Workshop, 2017.
+
+[5] E. Perez et al., "FiLM: Visual Reasoning with a General Conditioning Layer," AAAI, 2018.
+
+[6] Y.-H. H. Tsai et al., "Multimodal Transformer for Unaligned Multimodal Language Sequences," ACL, 2019.
+
+[7] A. Nagrani et al., "Attention Bottlenecks for Multimodal Fusion," NeurIPS, 2021.
+
+[8] A. Radford et al., "Learning Transferable Visual Models from Natural Language Supervision," ICML, 2021.
+
+[9] D. Kreuzberger, N. Kühl, and S. Hirschl, "Machine Learning Operations (MLOps): Overview, Definition, and Architecture," IEEE Access, 2023.
+
+[10] Official documentation: DVC (`dvc.org`), Great Expectations, and GitHub Actions.

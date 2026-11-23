@@ -63,3 +63,24 @@ def prepare_onet_structured_dataset(source_path: str | Path, output_dir: str | P
         json.dump(summary, handle, indent=2, ensure_ascii=False)
 
     return summary
+
+
+def main() -> None:
+    root = Path(__file__).resolve().parents[2]
+    kaggle_input = root / "data" / "interim" / "kaggle" / "resumes.csv"
+    processed_text = root / "data" / "processed" / "text"
+    prepare_kaggle_text_dataset(kaggle_input, processed_text)
+
+    onet_input = root / "data" / "interim" / "onet"
+    structured_output = root / "data" / "processed" / "structured"
+    for filename in [
+        "occupations.csv",
+        "software_skills.csv",
+        "essential_skills.csv",
+        "task_statements.csv",
+    ]:
+        prepare_onet_structured_dataset(onet_input / filename, structured_output)
+
+
+if __name__ == "__main__":
+    main()

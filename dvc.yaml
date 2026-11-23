@@ -46,31 +46,51 @@ stages:
       - logs/prepare_onet.log
 
   validation:
-    cmd: python -m src.pipeline.run_pipeline --quick
+    cmd: python -m src.validation.run_validation
     deps:
       - data/interim/kaggle/resumes.csv
       - data/interim/onet/occupations.csv
       - data/interim/onet/software_skills.csv
       - data/interim/onet/essential_skills.csv
       - data/interim/onet/task_statements.csv
+      - src/validation/data_quality.py
+      - src/validation/run_validation.py
+      - configs/params.yaml
     outs:
-      - reports/pipeline_summary.json
+      - reports/data_quality_report.json
+      - reports/stage_validation_report.json
 
   preprocessing:
-    cmd: python -m src.pipeline.run_pipeline --quick
+    cmd: python -m src.preprocessing.text_preprocessing
     deps:
       - data/interim/kaggle/resumes.csv
       - data/interim/onet/occupations.csv
+      - src/preprocessing/text_preprocessing.py
+      - configs/params.yaml
     outs:
       - data/processed/text/kaggle_text_preprocessed.csv
       - data/processed/text/kaggle_text_summary.json
       - data/processed/structured
 
+  candidate_split:
+    cmd: python -m src.preprocessing.data_split
+    deps:
+      - data/interim/kaggle/resumes.csv
+      - src/preprocessing/data_split.py
+      - configs/params.yaml
+    outs:
+      - data/processed/splits/train.csv
+      - data/processed/splits/validation.csv
+      - data/processed/splits/test.csv
+      - data/processed/splits/split_statistics.json
+
   alignment:
-    cmd: python -m src.pipeline.run_pipeline --quick
+    cmd: python -m src.alignment.occupation_alignment
     deps:
       - data/interim/kaggle/resumes.csv
       - data/interim/onet/occupations.csv
+      - src/alignment/occupation_alignment.py
+      - configs/params.yaml
     outs:
       - reports/multimodal_alignment_report.json
       - reports/multimodal_alignment_report.md

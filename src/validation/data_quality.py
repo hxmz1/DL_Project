@@ -58,6 +58,16 @@ def validate_kaggle_dataframe(df: pd.DataFrame, config: dict[str, Any]) -> dict[
 
     warnings: list[str] = []
     errors: list[str] = []
+    if list(df.columns) != required_columns:
+        warnings.append("Kaggle column order differs from the configured schema.")
+    if not pd.api.types.is_integer_dtype(df["ID"]) and not pd.api.types.is_numeric_dtype(df["ID"]):
+        errors.append("Kaggle ID has an invalid data type; expected integer/numeric.")
+    if not pd.api.types.is_object_dtype(df["Resume_str"]) and not pd.api.types.is_string_dtype(df["Resume_str"]):
+        errors.append("Resume_str has an invalid data type; expected text.")
+    if not pd.api.types.is_object_dtype(df["Resume_html"]) and not pd.api.types.is_string_dtype(df["Resume_html"]):
+        errors.append("Resume_html has an invalid data type; expected text.")
+    if not pd.api.types.is_object_dtype(df["Category"]) and not pd.api.types.is_string_dtype(df["Category"]):
+        errors.append("Category has an invalid data type; expected text.")
     if blank_resume > 0:
         warnings.append(f"Found {blank_resume} blank resume texts.")
     if blank_categories > 0:
@@ -120,6 +130,8 @@ def validate_onet_dataframe(df: pd.DataFrame, file_name: str, config: dict[str, 
     missing_rate = safe_missing_rate(df)
     warnings: list[str] = []
     errors: list[str] = []
+    if list(df.columns) != required_columns:
+        warnings.append(f"{file_name} column order differs from the configured schema.")
 
     if invalid_codes > 0:
         errors.append(f"Found {invalid_codes} invalid or empty occupation codes.")
@@ -129,6 +141,34 @@ def validate_onet_dataframe(df: pd.DataFrame, file_name: str, config: dict[str, 
         errors.append("Missing-value rate exceeds the critical threshold.")
     elif missing_rate > config.get("validation", {}).get("warn_on_missing_value_rate", 0.02):
         warnings.append("Missing-value rate is above the warning threshold.")
+
+    duplicate_threshold = config.get("onet", {}).get("quality", {}).get("max_duplicate_rate", 0.01)
+    duplicate_rate = float(duplicate_rows / len(df)) if len(df) else 0.0
+    if duplicate_rate > duplicate_threshold:
+        warnings.append(f"Duplicate-row rate {duplicate_rate:.4f} exceeds the configured warning threshold.")
+
+    numeric_ranges = (
+        config.get("onet", {})
+        .get("quality", {})
+        .get("numeric_ranges", {})
+    )
+    file_ranges = numeric_ranges.get(
+        "essential_skills" if file_name == "essential_skills.csv" else
+        "task_statements" if file_name == "task_statements.csv" else "",
+        {},
+    )
+    for column, (minimum, maximum) in file_ranges.items():
+        if column not in df.columns:
+            continue
+        numeric = pd.to_numeric(df[column], errors="coerce")
+        if minimum is not None:
+            below = int((numeric.dropna() < float(minimum)).sum())
+            if below:
+                warnings.append(f"{below} values in {column} are below {minimum}.")
+        if maximum is not None:
+            above = int((numeric.dropna() > float(maximum)).sum())
+            if above:
+                warnings.append(f"{above} values in {column} exceed {maximum}.")
 
     return {
         "dataset_name": file_name,

@@ -34,6 +34,7 @@ The four source files preserve their original O*NET schemas. Essential skills co
 - Kaggle text whitespace is normalized in the prepared text dataset.
 - O*NET text columns are trimmed in interim copies; row counts are preserved.
 - Category and O*NET SOC codes are retained for traceability.
+- Candidate-ID and resume-text duplicate-aware train/validation/test assignments are exported separately to `data/processed/splits/`.
 
 ## Known biases and limitations
 

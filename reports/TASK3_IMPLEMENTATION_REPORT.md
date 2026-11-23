@@ -17,7 +17,7 @@
 - Normal pipeline: PASS
 - DVC `dvc repro`: PASS
 - DVC local push: PASS
-- pytest: PASS, 10 tests
+- pytest: PASS, 21 tests
 - Kaggle rows: 2,484
 - Kaggle categories: 24
 - O*NET rows: 69,875

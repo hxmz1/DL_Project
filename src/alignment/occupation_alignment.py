@@ -126,3 +126,18 @@ def generate_alignment_report(kaggle_csv_path: str | Path, onet_csv_path: str | 
         handle.write("\n".join(markdown_lines))
 
     return report
+
+
+def main() -> None:
+    root = Path(__file__).resolve().parents[2]
+    generate_alignment_report(
+        root / "data" / "interim" / "kaggle" / "resumes.csv",
+        root / "data" / "interim" / "onet" / "occupations.csv",
+        root / "reports" / "multimodal_alignment_report.json",
+        root / "reports" / "multimodal_alignment_report.md",
+        threshold=0.30,
+    )
+
+
+if __name__ == "__main__":
+    main()

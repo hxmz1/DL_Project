@@ -28,3 +28,5 @@ jobs:
         run: ruff check src tests --ignore LOG015,TRY004
       - name: Run fixture-only reduced pipeline check
         run: pytest -q tests/test_data_quality.py
+      - name: Run safe fixture pipeline
+        run: python scripts/run_fixture_pipeline.py
