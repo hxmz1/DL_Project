@@ -6,7 +6,7 @@
 
 - Git repository: local repository initialized
 - Local branch: `main`
-- HEAD before final publication commit: `ecec1c61c8bab8b3e67dd6f709bedd1732e802ca`
+- Final implementation commit: `3f166ad`
 - GitHub repository: not created yet
 - GitHub URL: not available
 - GitHub CLI: official portable `gh` 2.105.0 is available at `C:\Tools\gh\bin\gh.exe`
