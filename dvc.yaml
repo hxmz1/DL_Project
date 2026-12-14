@@ -94,3 +94,60 @@ stages:
     outs:
       - reports/multimodal_alignment_report.json
       - reports/multimodal_alignment_report.md
+
+  # Task 4: Model Training Stages
+  features:
+    cmd: python -m src.features
+    deps:
+      - data/processed/splits/train.csv
+      - data/processed/splits/validation.csv
+      - data/processed/splits/test.csv
+      - src/features.py
+      - src/models/encoders/text_encoder.py
+      - configs/params.yaml
+    outs:
+      - data/features
+    params:
+      - model
+
+  train:
+    cmd: python -m src.train
+    deps:
+      - data/processed/splits/train.csv
+      - data/processed/splits/validation.csv
+      - data/processed/splits/test.csv
+      - src/train.py
+      - src/models
+      - src/data
+      - configs/params.yaml
+    params:
+      - model
+      - training
+      - optimizer
+      - scheduler
+      - mlflow
+    outs:
+      - models/best_model.pt
+      - models/final_model.pt
+      - reports/training_config.json
+    metrics:
+      - reports/metrics.json:
+          cache: false
+    plots:
+      - reports/plots
+
+  evaluate:
+    cmd: python -m src.evaluate models/best_model.pt
+    deps:
+      - models/best_model.pt
+      - data/processed/splits/test.csv
+      - src/evaluate.py
+      - src/models
+      - src/data
+      - configs/params.yaml
+    params:
+      - model
+      - training
+    metrics:
+      - reports/evaluation/metrics_test.json:
+          cache: false
