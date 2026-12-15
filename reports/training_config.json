@@ -1,0 +1,267 @@
+{
+  "alignment": {
+    "ambiguous_threshold": 0.05,
+    "markdown_path": "reports/multimodal_alignment_report.md",
+    "max_candidates_per_category": 5,
+    "method": "rule_based_similarity",
+    "report_path": "reports/multimodal_alignment_report.json",
+    "similarity_threshold": 0.3
+  },
+  "augmentations": {
+    "enabled": true,
+    "random_deletion_prob": 0.1,
+    "random_insertion_n": 1,
+    "random_insertion_prob": 0.1,
+    "random_swap_n": 1,
+    "synonym_replacement_n": 1,
+    "synonym_replacement_prob": 0.1
+  },
+  "dvc": {
+    "local_remote": "dvc-storage",
+    "processed_target": "data/processed",
+    "raw_target": "data/raw"
+  },
+  "dvc_task4": {
+    "evaluate_stage": true,
+    "features_stage": true,
+    "train_stage": true
+  },
+  "kaggle": {
+    "output_file": "data/interim/kaggle/resumes.csv",
+    "quality": {
+      "duplicate_text_is_critical": false,
+      "id_dtype": "integer",
+      "max_blank_text_rate": 0.02,
+      "max_duplicate_rate": 0.0,
+      "max_missing_value_rate": 0.05,
+      "text_dtype": "string",
+      "valid_categories": null
+    },
+    "report_file": "reports/kaggle_ingestion_report.json",
+    "required_columns": [
+      "ID",
+      "Resume_str",
+      "Resume_html",
+      "Category"
+    ]
+  },
+  "logging": {
+    "format": "%(asctime)s | %(levelname)s | %(stage)s | %(message)s",
+    "kaggle_log": "logs/ingestion_kaggle.log",
+    "onet_consistency_log": "logs/onet_consistency.log",
+    "onet_ingestion_log": "logs/ingestion_onet.log",
+    "pipeline_log": "logs/pipeline.log"
+  },
+  "mlflow": {
+    "experiment_name": "candidate_screening_task4_v2",
+    "run_name": "distilbert_gated_fusion_v3",
+    "tags": {
+      "model_type": "fusion_retained",
+      "task": "task4"
+    },
+    "tracking_uri": "file:./mlruns"
+  },
+  "model": {
+    "class_weights": true,
+    "encoders": {
+      "text": {
+        "dropout": 0.1,
+        "freeze": true,
+        "max_length": 512,
+        "name": "distilbert-base-uncased",
+        "pooling": "cls",
+        "pretrained": true,
+        "projection_dim": 256
+      }
+    },
+    "fusion": {
+      "dropout": 0.1,
+      "hidden_dim": 256,
+      "name": "gated"
+    },
+    "head": {
+      "activation": "relu",
+      "dropout": 0.2,
+      "hidden_dims": [
+        256,
+        128
+      ]
+    },
+    "modalities": [
+      "text"
+    ],
+    "modality_dropout": 0.2
+  },
+  "onet": {
+    "interim_files": {
+      "essential_skills": "data/interim/onet/essential_skills.csv",
+      "occupations": "data/interim/onet/occupations.csv",
+      "software_skills": "data/interim/onet/software_skills.csv",
+      "task_statements": "data/interim/onet/task_statements.csv"
+    },
+    "quality": {
+      "legitimate_blank_fields": {
+        "essential_skills": [
+          "Recommend Suppress",
+          "Not Relevant",
+          "N",
+          "Standard Error",
+          "Lower CI Bound",
+          "Upper CI Bound"
+        ],
+        "task_statements": [
+          "Incumbents Responding"
+        ]
+      },
+      "max_duplicate_rate": 0.01,
+      "max_invalid_code_rate": 0.01,
+      "max_missing_value_rate": 0.1,
+      "numeric_ranges": {
+        "essential_skills": {
+          "Data Value": [
+            0.0,
+            5.0
+          ]
+        },
+        "task_statements": {
+          "Incumbents Responding": [
+            0.0,
+            null
+          ]
+        }
+      }
+    },
+    "raw_files": {
+      "essential_skills": "data/raw/onet/essential_skills.csv",
+      "occupation_data": "data/raw/onet/occupation_data.csv",
+      "software_skills": "data/raw/onet/software_skills.csv",
+      "task_statements": "data/raw/onet/task_statements.csv"
+    },
+    "required_columns": {
+      "essential_skills": [
+        "O*NET-SOC Code",
+        "Title",
+        "Element ID",
+        "Element Name",
+        "Scale ID",
+        "Scale Name",
+        "Data Value"
+      ],
+      "occupation_data": [
+        "O*NET-SOC Code",
+        "Title",
+        "Description"
+      ],
+      "software_skills": [
+        "O*NET-SOC Code",
+        "Title",
+        "Workplace Example",
+        "Element ID",
+        "Element Name",
+        "Hot Technology",
+        "In Demand"
+      ],
+      "task_statements": [
+        "O*NET-SOC Code",
+        "Title",
+        "Task ID",
+        "Task"
+      ]
+    }
+  },
+  "optimizer": {
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "name": "adamw"
+  },
+  "paths": {
+    "interim": {
+      "kaggle_csv": "data/interim/kaggle/resumes.csv",
+      "onet_dir": "data/interim/onet"
+    },
+    "logs_dir": "logs",
+    "processed": {
+      "alignment_dir": "data/processed/alignment",
+      "root": "data/processed",
+      "structured_dir": "data/processed/structured",
+      "text_dir": "data/processed/text"
+    },
+    "raw": {
+      "kaggle_csv": "data/raw/kaggle/extracted/Resume/Resume.csv",
+      "onet_dir": "data/raw/onet"
+    },
+    "reports_dir": "reports"
+  },
+  "pipeline": {
+    "enable_dvc": true,
+    "quick_mode": false,
+    "stage_names": [
+      "kaggle_ingestion",
+      "onet_ingestion",
+      "validation",
+      "preprocessing",
+      "alignment",
+      "reporting"
+    ]
+  },
+  "preprocessing": {
+    "lowercase_text": false,
+    "max_text_length": 15000,
+    "normalize_whitespace": true,
+    "preserve_raw": true
+  },
+  "project": {
+    "name": "Candidate Screening AI",
+    "python_version": "3.11",
+    "random_seed": 42,
+    "root_dir": "."
+  },
+  "reporting": {
+    "architecture_path": "reports/fusion_architecture_proposal.md",
+    "data_card_path": "reports/data_card.md",
+    "fusion_study_path": "reports/multimodal_fusion_study.md",
+    "strategy_path": "reports/fusion_strategy_recommendation.md",
+    "task3_report_path": "reports/TASK3_IMPLEMENTATION_REPORT.md"
+  },
+  "scheduler": {
+    "name": "cosine_with_warmup",
+    "num_warmup_steps": "auto"
+  },
+  "splits": {
+    "stratify": true,
+    "test": 0.15,
+    "train": 0.7,
+    "validation": 0.15
+  },
+  "training": {
+    "batch_size": 16,
+    "early_stopping_metric": "val_macro_f1",
+    "early_stopping_mode": "max",
+    "early_stopping_patience": 5,
+    "encoder_lr": "1e-5",
+    "epochs": 20,
+    "eval_steps": 200,
+    "fusion_lr": "1e-4",
+    "gradient_accumulation_steps": 1,
+    "head_lr": "1e-3",
+    "learning_rate": "2e-5",
+    "logging_steps": 50,
+    "max_grad_norm": 1.0,
+    "mixed_precision": true,
+    "num_workers": 0,
+    "pin_memory": true,
+    "save_steps": 500,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01
+  },
+  "validation": {
+    "allow_empty_categories": false,
+    "critical_duplicate_rate": 0.1,
+    "critical_missing_value_rate": 0.2,
+    "warn_on_duplicate_rate": 0.01,
+    "warn_on_missing_value_rate": 0.02
+  }
+}

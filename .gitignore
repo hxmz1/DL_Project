@@ -42,6 +42,7 @@ reports/onet_preparation_report.json
 
 #demo 
 reports/TASK3_DEMONSTRATION.mp4
+reports/task4_demo.mp4
 
 # MLflow runs and model checkpoints (local only)
 mlruns/
