@@ -1,6 +1,6 @@
 # Tâche 4 - Implémentation et évaluation du modèle multimodal
 
-Projet 6 : assistant de présélection de candidatures. Auteur : Hamza Ataoui, [nom du binôme à compléter].
+Projet 6 : assistant de présélection de candidatures. Auteur : Hamza ATAOUI.
 
 Version du 22/12/2026. Tous les chiffres proviennent d'une exécution de `dvc repro` sur CPU ; les fichiers sources sont `reports/baseline_comparison.json`, `reports/metrics.json` et `reports/training_history.json`.
 

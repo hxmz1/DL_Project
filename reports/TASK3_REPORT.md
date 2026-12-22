@@ -1,6 +1,6 @@
 # Tâche 3 - Pipeline DataOps et étude de la fusion multimodale
 
-Projet 6 : assistant de présélection de candidatures. Auteur : Hamza Ataoui, [nom du binôme à compléter].
+Projet 6 : assistant de présélection de candidatures. Auteur : Hamza ATAOUI.
 
 Version révisée du 22/12/2026. Elle remplace la version initiale, dont les recommandations de fusion se contredisaient et dont la modalité structurée n'existait pas encore.
 
