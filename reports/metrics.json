@@ -1,0 +1,13 @@
+{
+  "accuracy": 0.46808510638297873,
+  "macro_f1": 0.42915507966808475,
+  "macro_precision": 0.44353433067201187,
+  "macro_recall": 0.44495905818467735,
+  "weighted_f1": 0.4510464883940185,
+  "loss": 1.921494483947754,
+  "mean_text_gate": 0.35159191489219666,
+  "without_text_accuracy": 0.43351063829787234,
+  "without_text_macro_f1": 0.4011363204058349,
+  "without_tabular_accuracy": 0.4228723404255319,
+  "without_tabular_macro_f1": 0.38604467451734203
+}

@@ -2,41 +2,29 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python-version: ["3.11"]
-
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.11"
+          cache: pip
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
+          pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
-      - name: Run unit tests
+      - name: Lint
+        run: ruff check src tests scripts --ignore LOG015,TRY004
+      - name: Unit, data quality and model tests
         run: pytest -q
-      - name: Run lint
-        run: ruff check src tests --ignore LOG015,TRY004
-      - name: Run fixture-only reduced pipeline check
-        run: pytest -q tests/test_data_quality.py
-      - name: Run safe fixture pipeline
+      - name: Reduced pipeline and 1-epoch CPU training on synthetic fixtures
         run: python scripts/run_fixture_pipeline.py
-      - name: Run model tests
-        run: pytest -q tests/test_model.py
-      - name: Smoke training (1 epoch, CPU)
-        run: |
-          python -m src.train --config configs/params.yaml --epochs 1 --device cpu 2>&1 | head -50
-        env:
-          MLFLOW_TRACKING_URI: file:./mlruns
 
   dvc:
     runs-on: ubuntu-latest
@@ -47,8 +35,8 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install DVC
-        run: pip install dvc[gdrive]
-      - name: DVC status
-        run: dvc status
-      - name: DVC repro (dry-run)
-        run: dvc repro --dry-run
+        run: pip install dvc==3.67.1
+      - name: Check the pipeline definition
+        run: |
+          dvc stage list
+          dvc dag

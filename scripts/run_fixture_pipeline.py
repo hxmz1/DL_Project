@@ -1,54 +1,56 @@
+"""Reduced end-to-end run on synthetic fixtures: quality check, split, features, 1-epoch training.
+
+Everything is written to a temporary directory; real data is never touched.
+"""
+
 from __future__ import annotations
 
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 
-import pandas as pd
-
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT))
 
-from src.preprocessing.data_split import create_candidate_split
+import pandas as pd
+import yaml
+
+from src import features, train
+from src.common.config import load_config
+from src.data import tabular_features
+from src.preprocessing.data_split import split_from_config
 from src.validation.data_quality import validate_kaggle_dataframe
 
-CONFIG = {
-    "kaggle": {"required_columns": ["ID", "Resume_str", "Resume_html", "Category"]},
-    "onet": {"required_columns": {}},
-    "validation": {
-        "warn_on_missing_value_rate": 0.02,
-        "critical_missing_value_rate": 0.20,
-    },
-}
+FIXTURES = ROOT / "tests" / "fixtures" / "ci"
 
 
 def main() -> None:
-    root = Path(__file__).resolve().parents[1]
-    fixture = root / "tests" / "fixtures" / "split_valid.csv"
-    frame = pd.read_csv(fixture, encoding="utf-8-sig")
-    quality = validate_kaggle_dataframe(frame, CONFIG)
-    if quality["status"] != "pass":
+    config = load_config()
+    frame = pd.read_csv(FIXTURES / "resumes.csv")
+    if validate_kaggle_dataframe(frame, config)["status"] != "pass":
         raise SystemExit("Fixture quality validation failed.")
 
-    with tempfile.TemporaryDirectory(prefix="task3_ci_") as temporary:
-        output = Path(temporary)
-        train, validation, test, statistics = create_candidate_split(
-            frame,
-            train_ratio=0.70,
-            validation_ratio=0.15,
-            test_ratio=0.15,
-            seed=42,
-        )
-        train.to_csv(output / "train.csv", index=False)
-        validation.to_csv(output / "validation.csv", index=False)
-        test.to_csv(output / "test.csv", index=False)
-        if set(train["ID"]) & set(validation["ID"]):
-            raise SystemExit("Candidate leakage detected.")
-        if set(train["ID"]) & set(test["ID"]):
-            raise SystemExit("Candidate leakage detected.")
-        if set(validation["ID"]) & set(test["ID"]):
-            raise SystemExit("Candidate leakage detected.")
+    with tempfile.TemporaryDirectory(prefix="ci_pipeline_", ignore_cleanup_errors=True) as temporary:
+        work = Path(temporary)
+        onet = work / "onet"
+        onet.mkdir()
+        for name in ("occupations", "task_statements", "software_skills"):
+            shutil.copy(FIXTURES / f"{name}.csv", onet / f"{name}.csv")
+        config["paths"]["interim"]["onet_dir"] = str(onet)
+        config["paths"]["processed"].update(
+            splits_dir=str(work / "splits"), tabular_dir=str(work / "tabular"), features_dir=str(work / "features"))
+        config["paths"]["outputs"].update(
+            model=str(work / "model.pt"), history=str(work / "history.json"), train_plots=str(work / "plots"))
+        config["mlflow"]["tracking_uri"] = (work / "mlruns").as_uri()
+        config["training"]["batch_size"] = 8
+        path = work / "params.yaml"
+        path.write_text(yaml.safe_dump(config), encoding="utf-8")
+
+        statistics = split_from_config(config, FIXTURES / "resumes.csv", work / "splits")
+        tabular_features.main(["--config", str(path)])
+        features.main(["--config", str(path), "--device", "cpu"])
+        train.main(["--config", str(path), "--epochs", "1", "--device", "cpu"])
         print(f"Fixture pipeline OK: {statistics['actual_row_counts']}")
 
 

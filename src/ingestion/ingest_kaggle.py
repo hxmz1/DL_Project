@@ -3,26 +3,24 @@ import hashlib
 import json
 import logging
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pandas as pd
 
 # ==================================================
 # 1. CONFIGURATION
 # ==================================================
+from src.common.config import PROJECT_ROOT as ROOT
+from src.common.config import load_config
 
-ROOT = Path(__file__).resolve().parents[2]
+PATHS = load_config()["paths"]
 
-RAW_FILE = (
-    ROOT / "data" / "raw" / "kaggle"
-    / "extracted" / "Resume" / "Resume.csv"
-)
+RAW_FILE = ROOT / PATHS["raw"]["kaggle_csv"]
 
-INTERIM_DIR = ROOT / "data" / "interim" / "kaggle"
-REPORT_DIR = ROOT / "reports"
-LOG_DIR = ROOT / "logs"
+OUTPUT_FILE = ROOT / PATHS["interim"]["kaggle_csv"]
+INTERIM_DIR = OUTPUT_FILE.parent
+REPORT_DIR = ROOT / PATHS["reports_dir"]
+LOG_DIR = ROOT / PATHS["logs_dir"]
 
-OUTPUT_FILE = INTERIM_DIR / "resumes.csv"
 REPORT_FILE = REPORT_DIR / "kaggle_ingestion_report.json"
 
 for directory in (INTERIM_DIR, REPORT_DIR, LOG_DIR):

@@ -1,299 +1,121 @@
-"""Unit tests for multimodal model.
-
-Tests cover:
-- Forward pass dimensions
-- Missing modality handling
-- Overfitting on a single batch
-- Reproducibility with fixed seed
-"""
-
-from __future__ import annotations
-
-import torch
-import torch.nn as nn
+"""Model tests required by Task 4: shapes, missing modality, overfit, reproducibility."""
+import copy
 
 import pytest
+import torch
 
 from src.common.config import load_config
-from src.data import MultimodalDataset, get_datasets, create_text_collate
+from src.data import MultimodalDataset, collate_batch
 from src.models import MultimodalModel
-from src.models.encoders.text_encoder import TextEncoder
+from src.models.fusion import GatedFusion
+from src.training.engine import set_seed
+
+DIMS = {"text": 768, "tabular": 33}
+VARIANTS = ["gated", "concat", "late", "cross_attention"]
 
 
-@pytest.fixture
-def config():
-    """Load test configuration."""
-    return load_config("configs/params.yaml")
+def make_config(fusion="gated", modalities=("text", "tabular")):
+    config = copy.deepcopy(load_config())
+    config["model"]["modalities"] = list(modalities)
+    config["model"]["fusion"]["name"] = fusion
+    return config
 
 
-@pytest.fixture
-def model(config):
-    """Create model instance."""
-    return MultimodalModel(config)
+def make_batch(n=8, classes=4, seed=0):
+    generator = torch.Generator().manual_seed(seed)
+    records = [
+        {"id": str(i), "text": torch.randn(768, generator=generator),
+         "tabular": torch.randn(33, generator=generator), "label": i % classes}
+        for i in range(n)
+    ]
+    return collate_batch([MultimodalDataset(records)[i] for i in range(n)])
 
 
-@pytest.fixture
-def sample_batch(config):
-    """Create a sample batch for testing."""
-    train_ds, _, _ = get_datasets(config)
-    tokenizer = TextEncoder(
-        model_name=config["model"]["encoders"]["text"]["name"],
-        pretrained=False,
-    ).get_tokenizer()
-
-    collate_fn = create_text_collate(
-        tokenizer,
-        max_length=config["model"]["encoders"]["text"]["max_length"],
-        padding="longest",
-    )
-
-    loader = torch.utils.data.DataLoader(
-        train_ds,
-        batch_size=4,
-        shuffle=False,
-        collate_fn=collate_fn,
-    )
-    batch = next(iter(loader))
-    return batch
+@pytest.mark.parametrize("fusion", VARIANTS)
+def test_forward_shape_on_dataloader_batch(fusion):
+    batch = make_batch()
+    model = MultimodalModel(make_config(fusion), DIMS, num_classes=4).eval()
+    assert model(batch["inputs"], batch["mask"]).shape == (8, 4)
 
 
-def test_model_forward_pass_shape(model, sample_batch):
-    """Test that forward pass returns expected shape."""
-    device = torch.device("cpu")
-    model = model.to(device)
-    model.eval()
-
-    # Move batch to device
-    inputs = sample_batch["inputs"]
-    masks = sample_batch["mask"]
-    labels = sample_batch["y"]
-
-    for modality in inputs:
-        if isinstance(inputs[modality], dict):
-            for k, v in inputs[modality].items():
-                inputs[modality][k] = v.to(device)
-        elif isinstance(inputs[modality], torch.Tensor):
-            inputs[modality] = inputs[modality].to(device)
-
-    if masks:
-        for modality in masks:
-            masks[modality] = masks[modality].to(device)
-
+@pytest.mark.parametrize("fusion", VARIANTS)
+@pytest.mark.parametrize("absent", ["text", "tabular"])
+def test_absent_modality_is_really_ignored(fusion, absent):
+    batch = make_batch()
+    model = MultimodalModel(make_config(fusion), DIMS, num_classes=4).eval()
+    mask = dict(batch["mask"], **{absent: torch.zeros(8, dtype=torch.bool)})
+    other_values = dict(batch["inputs"], **{absent: torch.randn_like(batch["inputs"][absent])})
     with torch.no_grad():
-        logits = model(inputs, masks=masks)
-
-    # Check output shape
-    batch_size = labels.shape[0]
-    num_classes = model.head.network[-1].out_features
-
-    assert logits.shape == (batch_size, num_classes), \
-        f"Expected shape ({batch_size}, {num_classes}), got {logits.shape}"
+        first = model(batch["inputs"], mask)
+        second = model(other_values, mask)
+    assert torch.isfinite(first).all()
+    torch.testing.assert_close(first, second)
 
 
-def test_model_forward_pass_missing_modality(model):
-    """Test forward pass with missing modality."""
-    config = load_config("configs/params.yaml")
-    device = torch.device("cpu")
-
-    # Create model with text modality only
-    model = MultimodalModel(config).to(device)
-    model.eval()
-
-    batch_size = 2
-    seq_len = 10
-    hidden_dim = model.encoders["text"].output_dim
-
-    # Text input only
-    inputs = {
-        "text": {
-            "input_ids": torch.randint(0, 1000, (batch_size, seq_len)),
-            "attention_mask": torch.ones(batch_size, seq_len, dtype=torch.long),
-        }
-    }
-    masks = {"text": torch.ones(batch_size, dtype=torch.bool)}
-
-    with torch.no_grad():
-        logits = model(inputs, masks=masks)
-
-    assert logits.shape == (batch_size, config.get("data", {}).get("num_classes", 24))
+def test_gate_is_a_vector_gate_between_two_modalities():
+    fusion = GatedFusion({"text": 16, "tabular": 16}, output_dim=16)
+    fused = fusion({"text": torch.randn(3, 16), "tabular": torch.randn(3, 16)})
+    assert fused.shape == (3, 16) and fusion.last_gate.shape == (3, 16)
 
 
-def test_model_overfit_single_batch(model, sample_batch, config):
-    """Test that model can overfit a single batch (sanity check)."""
-    device = torch.device("cpu")
-    model = model.to(device)
+def test_modality_dropout_never_removes_every_modality():
+    model = MultimodalModel(make_config(), DIMS, num_classes=4)
+    model.modality_dropout = 0.9
     model.train()
+    torch.manual_seed(0)
+    full = {"text": torch.ones(64, dtype=torch.bool), "tabular": torch.ones(64, dtype=torch.bool)}
+    for _ in range(50):
+        dropped = model.drop_modalities(full)
+        assert (dropped["text"] | dropped["tabular"]).all()
 
-    # Use only first batch
-    inputs = sample_batch["inputs"]
-    masks = sample_batch["mask"]
-    labels = sample_batch["y"]
 
-    for modality in inputs:
-        if isinstance(inputs[modality], dict):
-            for k, v in inputs[modality].items():
-                inputs[modality][k] = v.to(device)
-        elif isinstance(inputs[modality], torch.Tensor):
-            inputs[modality] = inputs[modality].to(device)
+def test_modality_dropout_is_inactive_with_a_single_modality():
+    model = MultimodalModel(make_config(modalities=("text",)), DIMS, num_classes=4)
+    model.modality_dropout = 0.9
+    model.train()
+    full = {"text": torch.ones(64, dtype=torch.bool)}
+    assert model.drop_modalities(full)["text"].all()
 
-    if masks:
-        for modality in masks:
-            masks[modality] = masks[modality].to(device)
 
-    labels = labels.to(device)
-
-    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
-    criterion = nn.CrossEntropyLoss()
-
-    # Train on single batch for a few iterations
-    initial_loss = None
-    for i in range(20):
+@pytest.mark.parametrize("fusion", ["gated", "concat", "late"])
+def test_overfits_a_single_batch(fusion):
+    set_seed(0)
+    batch = make_batch()
+    config = make_config(fusion)
+    config["model"]["modality_dropout"] = 0.0
+    model = MultimodalModel(config, DIMS, num_classes=4).train()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=3e-3, weight_decay=0.0)
+    for _ in range(80):
         optimizer.zero_grad()
-        logits = model(inputs, masks=masks)
-        loss = criterion(logits, labels.to(device))
+        loss = torch.nn.functional.cross_entropy(model(batch["inputs"], batch["mask"]), batch["y"])
         loss.backward()
         optimizer.step()
-
-        if i == 0:
-            initial_loss = loss.item()
-
-    final_loss = loss.item()
-
-    # Loss should decrease significantly
-    assert final_loss < initial_loss * 0.5, \
-        f"Model failed to overfit single batch: initial={initial_loss:.4f}, final={final_loss:.4f}"
+    model.eval()
+    final = torch.nn.functional.cross_entropy(model(batch["inputs"], batch["mask"]), batch["y"])
+    assert final.item() < 0.05
 
 
-def test_model_reproducibility(config):
-    """Test that two runs with same seed give same results."""
-    from src.common.config import PROJECT_ROOT
-    from src.data import get_datasets, create_text_collate
-    from src.models.encoders.text_encoder import TextEncoder
+def test_two_trainings_with_the_same_seed_are_identical():
+    def run():
+        set_seed(123)
+        batch = make_batch()
+        model = MultimodalModel(make_config(), DIMS, num_classes=4).train()
+        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+        for _ in range(5):
+            optimizer.zero_grad()
+            torch.nn.functional.cross_entropy(model(batch["inputs"], batch["mask"]), batch["y"]).backward()
+            optimizer.step()
+        return model.eval()(batch["inputs"], batch["mask"])
 
-    def run_with_seed(seed):
-        torch.manual_seed(seed)
-        torch.cuda.manual_seed_all(seed)
-        torch.backends.cudnn.deterministic = True
-        torch.backends.cudnn.benchmark = False
-
-        model = MultimodalModel(config)
-        model.eval()
-
-        train_ds, _, _ = get_datasets(config)
-        tokenizer = TextEncoder(
-            model_name=config["model"]["encoders"]["text"]["name"],
-            pretrained=False,
-        ).get_tokenizer()
-
-        collate_fn = create_text_collate(
-            tokenizer,
-            max_length=config["model"]["encoders"]["text"]["max_length"],
-            padding="longest",
-        )
-
-        loader = torch.utils.data.DataLoader(
-            train_ds,
-            batch_size=4,
-            shuffle=False,
-            collate_fn=collate_fn,
-        )
-        batch = next(iter(loader))
-
-        inputs = batch["inputs"]
-        masks = batch["mask"]
-
-        for modality in inputs:
-            if isinstance(inputs[modality], dict):
-                for k, v in inputs[modality].items():
-                    pass  # Keep on CPU
-            elif isinstance(inputs[modality], torch.Tensor):
-                pass
-
-        with torch.no_grad():
-            logits = model(inputs, masks=masks)
-        return logits
-
-    # Run twice with same seed
-    logits1 = run_with_seed(42)
-    logits2 = run_with_seed(42)
-
-    # Should be identical (or very close due to floating point)
-    assert torch.allclose(logits1, logits2, atol=1e-6), \
-        "Model outputs differ with same seed - not reproducible"
+    torch.testing.assert_close(run(), run(), rtol=0, atol=0)
 
 
-def test_encoder_freeze_unfreeze():
-    """Test encoder freeze/unfreeze functionality."""
-    config = load_config("configs/params.yaml")
-    encoder = TextEncoder(
-        model_name=config["model"]["encoders"]["text"]["name"],
-        pretrained=False,
-        freeze=True,
-    )
-
-    # Check frozen
-    for param in encoder.encoder.parameters():
-        assert not param.requires_grad, "Encoder should be frozen"
-
-    # Unfreeze
-    encoder.unfreeze()
-    for param in encoder.encoder.parameters():
-        assert param.requires_grad, "Encoder should be unfrozen"
-
-    # Freeze again
-    encoder.freeze()
-    for param in encoder.encoder.parameters():
-        assert not param.requires_grad, "Encoder should be frozen again"
-
-
-def test_fusion_module_output_dim():
-    """Test intermediate fusion module output dimensions."""
-    from src.models.fusion import get_intermediate_fusion_module
-
-    input_dims = {"text": 256, "structured": 128}
-    output_dim = 256
-
-    for fusion_name in ["concat", "gated", "cross_attention"]:
-        fusion = get_intermediate_fusion_module(
-            name=fusion_name,
-            input_dims=input_dims,
-            output_dim=output_dim,
-        )
-
-        modalities = {
-            "text": torch.randn(2, 256),
-            "structured": torch.randn(2, 128),
-        }
-
-        output = fusion(modalities)
-        assert output.shape == (2, output_dim), \
-            f"{fusion_name} fusion: expected (2, {output_dim}), got {output.shape}"
-
-
-def test_late_fusion_output_logits():
-    """Test that LateFusion outputs logits directly."""
-    from src.models.fusion import get_decision_fusion_module
-
-    input_dims = {"text": 256, "structured": 128}
-    num_classes = 24
-
-    fusion = get_decision_fusion_module(
-        name="late",
-        input_dims=input_dims,
-        num_classes=num_classes,
-        weight_mode="fixed",
-    )
-
-    modalities = {
-        "text": torch.randn(2, 256),
-        "structured": torch.randn(2, 128),
-    }
-
-    output = fusion(modalities)
-    # Late fusion outputs logits directly
-    assert output.shape == (2, num_classes), \
-        f"Late fusion: expected (2, {num_classes}), got {output.shape}"
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+def test_augmentation_only_applies_to_the_training_dataset():
+    record = {"id": "1", "text": torch.stack([torch.zeros(768), torch.ones(768)]),
+              "tabular": torch.zeros(33), "label": 0}
+    torch.manual_seed(0)
+    evaluation = MultimodalDataset([record])
+    assert all(evaluation[0]["inputs"]["text"].sum() == 0 for _ in range(20))
+    training = MultimodalDataset([record], augment=True, tabular_noise=0.1)
+    assert any(training[0]["inputs"]["text"].sum() > 0 for _ in range(20))
+    assert training[0]["inputs"]["tabular"].abs().sum() > 0

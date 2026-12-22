@@ -246,3 +246,12 @@ def test_onet_data_value_range_warning_or_error_is_configurable():
     result = validate_onet_dataframe(frame, "essential_skills.csv", CONFIG)
     assert result["status"] == "pass"
     assert any("exceed 5.0" in warning for warning in result["warnings"])
+
+
+def test_length_outliers_are_reported_without_dropping_rows():
+    texts = [f"resume number {i} " + "word " * 100 for i in range(20)] + ["word " * 20000]
+    frame = pd.DataFrame({"ID": range(21), "Resume_str": texts, "Resume_html": ["<p/>"] * 21,
+                          "Category": ["HR"] * 21})
+    report = validate_kaggle_dataframe(frame, CONFIG)
+    assert report["status"] == "pass"
+    assert report["summary"]["length_outliers"] == 1

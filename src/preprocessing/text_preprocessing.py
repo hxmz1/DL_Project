@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.common.config import PROJECT_ROOT, load_config
+
 
 def normalize_whitespace(value: object) -> object:
     if isinstance(value, str):
@@ -66,13 +68,13 @@ def prepare_onet_structured_dataset(source_path: str | Path, output_dir: str | P
 
 
 def main() -> None:
-    root = Path(__file__).resolve().parents[2]
-    kaggle_input = root / "data" / "interim" / "kaggle" / "resumes.csv"
-    processed_text = root / "data" / "processed" / "text"
+    paths = load_config()["paths"]
+    kaggle_input = PROJECT_ROOT / paths["interim"]["kaggle_csv"]
+    processed_text = PROJECT_ROOT / paths["processed"]["text_dir"]
     prepare_kaggle_text_dataset(kaggle_input, processed_text)
 
-    onet_input = root / "data" / "interim" / "onet"
-    structured_output = root / "data" / "processed" / "structured"
+    onet_input = PROJECT_ROOT / paths["interim"]["onet_dir"]
+    structured_output = PROJECT_ROOT / paths["processed"]["structured_dir"]
     for filename in [
         "occupations.csv",
         "software_skills.csv",

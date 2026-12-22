@@ -1,233 +1,172 @@
-"""Run baseline models for comparison.
+"""Compare unimodal models, simple fusions and the retained fusion on the same splits.
 
-Implements:
-1. Unimodal Text (DistilBERT)
-2. Unimodal TF-IDF + Logistic Regression
-3. Simple Late Fusion (average logits)
-4. Simple Concat Fusion
-5. Retained Fusion (Gated)
+Every variant is trained with each seed, selected on validation and tested once.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
-from typing import Any
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import mlflow
 import numpy as np
-import torch
-import torch.nn as nn
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
-from torch.utils.data import DataLoader
 
-from src.common.config import load_config, PROJECT_ROOT
-from src.data import MultimodalDataset, get_datasets, create_text_collate
-from src.models import MultimodalModel
-from src.models.encoders.text_encoder import TextEncoder, TFIDFEncoder
-from src.models.fusion import get_fusion_module
+from src.common.config import load_config
+from src.data import load_split, load_splits
+from src.training import runner
+from src.training.engine import classification_metrics
 
-
-def get_device() -> torch.device:
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    return torch.device("cpu")
+KEPT = ("accuracy", "macro_f1", "macro_precision", "macro_recall", "weighted_f1")
 
 
-def evaluate_pytorch_model(model, dataloader, device, num_classes):
-    """Evaluate a PyTorch model."""
-    model.eval()
-    all_logits = []
-    all_labels = []
-
-    with torch.no_grad():
-        for batch in dataloader:
-            inputs = batch["inputs"]
-            masks = batch["mask"]
-            labels = batch["y"]
-
-            for modality in inputs:
-                if isinstance(inputs[modality], dict):
-                    for k, v in inputs[modality].items():
-                        inputs[modality][k] = v.to(device)
-                elif isinstance(inputs[modality], torch.Tensor):
-                    inputs[modality] = inputs[modality].to(device)
-
-            if masks:
-                for modality in masks:
-                    masks[modality] = masks[modality].to(device)
-
-            logits = model(inputs, masks=masks)
-            all_logits.append(logits.cpu())
-            all_labels.append(labels)
-
-    all_logits = torch.cat(all_logits, dim=0)
-    all_labels = torch.cat(all_labels, dim=0)
-    preds = all_logits.argmax(dim=-1).numpy()
-    labels_np = all_labels.numpy()
-
-    from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
-    return {
-        "accuracy": accuracy_score(labels_np, preds),
-        "macro_f1": f1_score(labels_np, preds, average="macro", zero_division=0),
-        "macro_precision": precision_score(labels_np, preds, average="macro", zero_division=0),
-        "macro_recall": recall_score(labels_np, preds, average="macro", zero_division=0),
-        "weighted_f1": f1_score(labels_np, preds, average="weighted", zero_division=0),
-    }
+def mask_category_words(frame) -> list[str]:
+    """Remove the words of its own category from each CV (probe of the job-title shortcut)."""
+    texts = []
+    for text, category in zip(frame["Resume_str"].fillna(""), frame["Category"]):
+        words = {word for word in category.lower().replace("-", " ").split() if len(word) > 1}
+        texts.append(" ".join(w for w in text.split() if w.lower().strip(".,:;()") not in words))
+    return texts
 
 
-def evaluate_sklearn_model(model, texts, labels):
-    """Evaluate a scikit-learn model."""
-    preds = model.predict(texts)
-    from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
-    return {
-        "accuracy": accuracy_score(labels, preds),
-        "macro_f1": f1_score(labels, preds, average="macro", zero_division=0),
-        "macro_precision": precision_score(labels, preds, average="macro", zero_division=0),
-        "macro_recall": recall_score(labels, preds, average="macro", zero_division=0),
-        "weighted_f1": f1_score(labels, preds, average="weighted", zero_division=0),
-    }
+def tfidf_baseline(config: dict) -> tuple[dict, dict]:
+    frames = {name: load_split(config, name) for name in ("train", "validation", "test")}
+    results, probe = {}, {}
+    for masked in (False, True):
+        texts = {name: mask_category_words(frame) if masked else frame["Resume_str"].fillna("").tolist()
+                 for name, frame in frames.items()}
+        vectorizer = TfidfVectorizer(max_features=5000, ngram_range=(1, 2), stop_words="english")
+        classifier = LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)
+        classifier.fit(vectorizer.fit_transform(texts["train"]), frames["train"]["Category"])
+        labels = sorted(frames["train"]["Category"].unique())
+        for split in ("validation", "test"):
+            predicted = classifier.predict(vectorizer.transform(texts[split]))
+            truth = frames[split]["Category"]
+            metrics = classification_metrics([labels.index(v) for v in truth],
+                                             [labels.index(v) for v in predicted], len(labels))
+            (probe if masked else results)[split] = {key: metrics[key] for key in KEPT}
+    return results, probe
 
 
-def run_baselines(config_path: str = "configs/params.yaml"):
-    """Run all baseline models and the fusion model."""
-    config = load_config(config_path)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Using device: {device}")
+def summarise(runs: list[dict], split: str) -> dict[str, dict[str, float]]:
+    return {key: {"mean": float(np.mean([run[split][key] for run in runs])),
+                  "std": float(np.std([run[split][key] for run in runs]))} for key in runs[0][split]}
 
-    # MLflow setup
-    mlflow_config = config.get("mlflow", {})
-    mlflow.set_tracking_uri(mlflow_config.get("tracking_uri", "file:./mlruns"))
-    mlflow.set_experiment(mlflow_config.get("experiment_name", "candidate_screening_task4"))
 
-    with mlflow.start_run(run_name="baseline_comparison"):
-        # Load datasets
-        train_ds, val_ds, test_ds = get_datasets(config)
-        num_classes = train_ds.num_classes
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", default="configs/params.yaml")
+    parser.add_argument("--device", default="auto", choices=["auto", "cpu", "cuda"])
+    args = parser.parse_args(argv)
+    config = load_config(args.config)
+    outputs = config["paths"]["outputs"]
+    device = runner.pick_device(args.device)
+    plots = ROOT / outputs["comparison_plots"]
+    plots.mkdir(parents=True, exist_ok=True)
+    report: dict = {"seeds": config["experiments"]["seeds"], "models": {}}
 
-        # Get raw texts and labels for sklearn models
-        train_texts = [item["text"] for item in train_ds.items]
-        train_labels = np.array([item["label"] for item in train_ds.items])
-        test_texts = [item["text"] for item in test_ds.items]
-        test_labels = np.array([item["label"] for item in test_ds.items])
+    tfidf, probe = tfidf_baseline(config)
+    runner.start_mlflow(config, "tfidf-logistic-regression", "unimodal-texte-tfidf", config["project"]["random_seed"])
+    with mlflow.active_run():
+        mlflow.log_metrics({f"test_{k}": v for k, v in tfidf["test"].items()})
+        mlflow.log_metrics({f"val_{k}": v for k, v in tfidf["validation"].items()})
+    report["models"]["tfidf-logreg"] = {"modalities": ["text"], "validation": summarise([tfidf], "validation"),
+                                        "test": summarise([tfidf], "test"), "seeds_run": 1}
+    report["title_shortcut_probe_tfidf"] = {"original": tfidf["test"], "category_words_removed": probe["test"]}
 
-        # Create tokenizer and collate for PyTorch models
-        model_config = config.get("model", {})
-        text_encoder_config = model_config.get("encoders", {}).get("text", {})
-        tokenizer = TextEncoder(
-            model_name=text_encoder_config.get("name", "distilbert-base-uncased"),
-            pretrained=False,
-        ).get_tokenizer()
+    for variant, overrides in config["experiments"]["variants"].items():
+        variant_config = runner.with_overrides(config, overrides)
+        modalities = variant_config["model"]["modalities"]
+        records, labels, scaling = load_splits(variant_config, modalities)
+        runs = []
+        for seed in config["experiments"]["seeds"]:
+            runner.start_mlflow(variant_config, f"{variant}-seed{seed}", variant, seed)
+            with mlflow.active_run():
+                model, history, best_epoch = runner.fit(
+                    variant_config, records, len(labels), seed, device,
+                    log=lambda metrics, step: mlflow.log_metrics(metrics, step=step))
+                counts = runner.parameter_counts(model, variant_config)
+                prediction = runner.predict(model, records["test"], variant_config, device)
+                test = classification_metrics(prediction["labels"], prediction["predictions"], len(labels))
+                validation = history[best_epoch - 1]
+                run = {"seed": seed, "best_epoch": best_epoch, "epochs_run": len(history),
+                       "validation": {k: validation[f"val_{k}"] for k in KEPT},
+                       "test": {k: test[k] for k in KEPT},
+                       "epoch_seconds": float(np.mean([row["epoch_seconds"] for row in history])), **counts}
+                if len(modalities) > 1:
+                    for name in modalities:
+                        hidden = runner.evaluate(model, records["test"], variant_config, device, len(labels), name)
+                        run[f"without_{name}"] = {k: hidden[k] for k in KEPT}
+                    if "mean_text_gate" in prediction:
+                        run["mean_text_gate"] = prediction["mean_text_gate"]
+                mlflow.log_params(counts)
+                mlflow.log_metrics({f"test_{k}": v for k, v in test.items()})
+                mlflow.log_metric("best_epoch", best_epoch)
+                with tempfile.TemporaryDirectory() as folder:
+                    folder = Path(folder)
+                    runner.save_checkpoint(folder / "model.pt", model, variant_config, labels, scaling,
+                                           records, seed, best_epoch)
+                    runner.plot_history(history, folder / "learning_curves.png", variant)
+                    runner.plot_confusion(prediction["labels"], prediction["predictions"], labels,
+                                          folder / "confusion_matrix.png", f"{variant} - test")
+                    (folder / "per_class.json").write_text(json.dumps(
+                        runner.per_class(prediction["labels"], prediction["predictions"], labels)), encoding="utf-8")
+                    mlflow.log_artifacts(str(folder))
+                    if seed == config["experiments"]["seeds"][0]:
+                        for name in ("learning_curves", "confusion_matrix"):
+                            (plots / f"{variant}_{name}.png").write_bytes((folder / f"{name}.png").read_bytes())
+                runner.log_config_artifact(variant_config)
+            runs.append(run)
+            print(f"{variant} seed {seed}: test acc {test['accuracy']:.4f} macro-F1 {test['macro_f1']:.4f}", flush=True)
+        entry = {"modalities": modalities, "seeds_run": len(runs), "runs": runs,
+                 "validation": summarise(runs, "validation"), "test": summarise(runs, "test"),
+                 "trainable_params": runs[0]["trainable_params"], "total_params": runs[0]["total_params"],
+                 "epoch_seconds": float(np.mean([r["epoch_seconds"] for r in runs]))}
+        for key in ("without_text", "without_tabular"):
+            if key in runs[0]:
+                entry[key] = summarise(runs, key)
+        if "mean_text_gate" in runs[0]:
+            entry["mean_text_gate"] = float(np.mean([r["mean_text_gate"] for r in runs]))
+        report["models"][variant] = entry
 
-        collate_fn = create_text_collate(
-            tokenizer,
-            max_length=text_encoder_config.get("max_length", 512),
-            padding="longest",
-        )
+    path = ROOT / outputs["comparison"]
+    path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    write_table(report, path.with_suffix(".md"))
+    names = list(report["models"])
+    figure, axis = plt.subplots(figsize=(9, 4))
+    axis.barh(names, [report["models"][n]["test"]["macro_f1"]["mean"] for n in names],
+              xerr=[report["models"][n]["test"]["macro_f1"]["std"] for n in names])
+    axis.set_xlabel("test macro-F1 (mean and std over seeds)")
+    figure.tight_layout()
+    figure.savefig(plots / "macro_f1_comparison.png", dpi=130)
+    plt.close(figure)
+    print(path.with_suffix(".md").read_text(encoding="utf-8"))
 
-        test_loader = DataLoader(
-            test_ds,
-            batch_size=config.get("training", {}).get("batch_size", 16),
-            shuffle=False,
-            collate_fn=collate_fn,
-        )
 
-        results = {}
-
-        # ===== BASELINE 1: TF-IDF + Logistic Regression =====
-        print("\n=== Baseline 1: TF-IDF + Logistic Regression ===")
-        tfidf_pipeline = Pipeline([
-            ("tfidf", TfidfVectorizer(max_features=5000, ngram_range=(1, 2), stop_words="english")),
-            ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)),
-        ])
-        tfidf_pipeline.fit(train_texts, train_labels)
-        tfidf_metrics = evaluate_sklearn_model(tfidf_pipeline, test_texts, test_labels)
-        results["tfidf_logistic"] = tfidf_metrics
-        print(f"  Accuracy: {tfidf_metrics['accuracy']:.4f}, Macro F1: {tfidf_metrics['macro_f1']:.4f}")
-
-        # ===== BASELINE 2: DistilBERT (Text-only, frozen) =====
-        print("\n=== Baseline 2: DistilBERT (frozen) ===")
-        config_bert = config.copy()
-        config_bert["model"] = config["model"].copy()
-        config_bert["model"]["modalities"] = ["text"]
-        config_bert["model"]["encoders"] = {"text": {"freeze": True}}
-        config_bert["model"]["fusion"] = {"name": "concat", "dim": 256}
-        config_bert["model"]["head"] = {"hidden_dims": [256, 128], "dropout": 0.2}
-
-        bert_model = MultimodalModel(config_bert).to(device)
-        # Load best model if exists
-        best_model_path = PROJECT_ROOT / "models" / "best_model.pt"
-        if best_model_path.exists():
-            checkpoint = torch.load(best_model_path, map_location=device)
-            bert_model.load_state_dict(checkpoint["model_state_dict"])
-            print("  Loaded trained DistilBERT model")
-        else:
-            print("  Using untrained DistilBERT (random weights)")
-
-        bert_metrics = evaluate_pytorch_model(bert_model, test_loader, device, num_classes)
-        results["distilbert_frozen"] = bert_metrics
-        print(f"  Accuracy: {bert_metrics['accuracy']:.4f}, Macro F1: {bert_metrics['macro_f1']:.4f}")
-
-        # ===== BASELINE 3: Simple Concat Fusion (Text + TF-IDF) =====
-        print("\n=== Baseline 3: Simple Concat Fusion (DistilBERT + TF-IDF) ===")
-        # This would require a custom dataset that provides both modalities
-        # For now, skip as we don't have per-candidate TF-IDF features
-
-        # ===== BASELINE 4: Late Fusion (Text-only for now) =====
-        # Same as DistilBERT for single modality
-
-        # ===== RETAINED FUSION: Gated Fusion =====
-        print("\n=== Retained Fusion: Gated Fusion (DistilBERT) ===")
-        config_fusion = config.copy()
-        config_fusion["model"] = config["model"].copy()
-        config_fusion["model"]["fusion"] = {"name": "gated", "dim": 256, "dropout": 0.1}
-
-        fusion_model = MultimodalModel(config_fusion).to(device)
-        if best_model_path.exists():
-            checkpoint = torch.load(best_model_path, map_location=device)
-            fusion_model.load_state_dict(checkpoint["model_state_dict"])
-            print("  Loaded trained fusion model")
-        else:
-            print("  Using untrained fusion model (random weights)")
-
-        fusion_metrics = evaluate_pytorch_model(fusion_model, test_loader, device, num_classes)
-        results["gated_fusion"] = fusion_metrics
-        print(f"  Accuracy: {fusion_metrics['accuracy']:.4f}, Macro F1: {fusion_metrics['macro_f1']:.4f}")
-
-        # Log results to MLflow
-        for model_name, metrics in results.items():
-            for metric_name, value in metrics.items():
-                mlflow.log_metric(f"{model_name}_{metric_name}", value)
-
-        # Log comparison table
-        comparison = []
-        for model_name, metrics in results.items():
-            row = {"model": model_name}
-            row.update(metrics)
-            comparison.append(row)
-
-        comparison_path = PROJECT_ROOT / "reports" / "baseline_comparison.json"
-        comparison_path.parent.mkdir(exist_ok=True)
-        with open(comparison_path, "w") as f:
-            json.dump(comparison, f, indent=2)
-
-        mlflow.log_artifact(str(comparison_path))
-
-        # Print comparison table
-        print("\n" + "=" * 80)
-        print("BASELINE COMPARISON")
-        print("=" * 80)
-        print(f"{'Model':<25} {'Accuracy':>10} {'Macro F1':>10} {'Macro Prec':>10} {'Macro Rec':>10} {'Weighted F1':>10}")
-        print("-" * 80)
-        for model_name, metrics in results.items():
-            print(f"{model_name:<25} {metrics['accuracy']:>10.4f} {metrics['macro_f1']:>10.4f} {metrics['macro_precision']:>10.4f} {metrics['macro_recall']:>10.4f} {metrics['weighted_f1']:>10.4f}")
-
-        return results
+def write_table(report: dict, path: Path) -> None:
+    lines = ["| Model | Modalities | Test macro-F1 | Test accuracy | Val macro-F1 | Trainable params | s/epoch |",
+             "|---|---|---|---|---|---|---|"]
+    for name, entry in report["models"].items():
+        def cell(split, key, entry=entry):
+            value = entry[split][key]
+            return f"{value['mean']:.3f} ± {value['std']:.3f}"
+        lines.append(f"| {name} | {' + '.join(entry['modalities'])} | {cell('test', 'macro_f1')} | "
+                     f"{cell('test', 'accuracy')} | {cell('validation', 'macro_f1')} | "
+                     f"{entry.get('trainable_params', '-')} | "
+                     f"{format(entry['epoch_seconds'], '.1f') if 'epoch_seconds' in entry else '-'} |")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    config_path = sys.argv[1] if len(sys.argv) > 1 else "configs/params.yaml"
-    run_baselines(config_path)
+    main()

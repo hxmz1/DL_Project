@@ -8,6 +8,8 @@ import pandas as pd
 
 from src.alignment.occupation_alignment import generate_alignment_report
 from src.common.config import PROJECT_ROOT, load_config
+from src.data import tabular_features
+from src.preprocessing.data_split import split_from_config
 from src.preprocessing.text_preprocessing import (
     prepare_kaggle_text_dataset,
     prepare_onet_structured_dataset,
@@ -77,8 +79,20 @@ def run_preprocessing(config: dict[str, Any]) -> dict[str, Any]:
     return {"status": "success", "kaggle": kaggle_summary, "onet": onet_summaries}
 
 
+def run_candidate_split(config: dict[str, Any]) -> dict[str, Any]:
+    source = PROJECT_ROOT / config["paths"]["processed"]["text_dir"] / "kaggle_text_preprocessed.csv"
+    output = PROJECT_ROOT / config["paths"]["processed"]["splits_dir"]
+    statistics = split_from_config(config, source, output)
+    return {"status": "success", "rows": statistics["actual_row_counts"]}
+
+
+def run_tabular_features(config_path: str) -> dict[str, Any]:
+    tabular_features.main(["--config", config_path])
+    return {"status": "success"}
+
+
 def run_alignment(config: dict[str, Any]) -> dict[str, Any]:
-    kaggle_path = PROJECT_ROOT / config["paths"]["interim"]["kaggle_csv"]
+    kaggle_path = PROJECT_ROOT / config["paths"]["processed"]["splits_dir"] / "train.csv"
     onet_path = PROJECT_ROOT / config["paths"]["interim"]["onet_dir"] / "occupations.csv"
     report_path = PROJECT_ROOT / config["alignment"]["report_path"]
     markdown_path = PROJECT_ROOT / config["alignment"]["markdown_path"]
@@ -121,6 +135,8 @@ def main() -> None:
         "onet": lambda: run_onet_stages(config),
         "validation": lambda: run_quality_validation(config),
         "preprocessing": lambda: run_preprocessing(config),
+        "candidate_split": lambda: run_candidate_split(config),
+        "tabular_features": lambda: run_tabular_features(args.config),
         "alignment": lambda: run_alignment(config),
     }
 

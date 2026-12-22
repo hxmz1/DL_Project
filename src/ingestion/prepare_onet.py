@@ -3,19 +3,20 @@ import hashlib
 import json
 import logging
 from datetime import UTC, datetime
-from pathlib import Path
 
 import pandas as pd
 
 # --------------------------------------------------
 # Configuration
 # --------------------------------------------------
+from src.common.config import PROJECT_ROOT as ROOT
+from src.common.config import load_config
 
-ROOT = Path(__file__).resolve().parents[2]
-RAW_DIR = ROOT / "data" / "raw" / "onet"
-INTERIM_DIR = ROOT / "data" / "interim" / "onet"
-REPORT_DIR = ROOT / "reports"
-LOG_DIR = ROOT / "logs"
+PATHS = load_config()["paths"]
+RAW_DIR = ROOT / PATHS["raw"]["onet_dir"]
+INTERIM_DIR = ROOT / PATHS["interim"]["onet_dir"]
+REPORT_DIR = ROOT / PATHS["reports_dir"]
+LOG_DIR = ROOT / PATHS["logs_dir"]
 
 INTERIM_DIR.mkdir(parents=True, exist_ok=True)
 REPORT_DIR.mkdir(parents=True, exist_ok=True)

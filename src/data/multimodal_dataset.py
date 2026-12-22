@@ -1,150 +1,81 @@
-"""Multimodal Dataset for Candidate Screening.
-
-Provides a Dataset class that returns samples with modality inputs, presence masks, and labels.
-Designed to work with the Task 3 pipeline outputs (data/processed/splits/).
-"""
+"""Dataset reading only the artefacts produced by the pipeline (splits, features)."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
 
 import pandas as pd
 import torch
 from torch.utils.data import Dataset
 
+from src.common.config import PROJECT_ROOT
+
 
 class MultimodalDataset(Dataset):
-    """Dataset for multimodal candidate screening.
+    """Each record holds ``id``, ``label`` and one tensor (or None) per modality.
 
-    Returns dict with:
-    - 'inputs': dict of modality_name -> tensor (or None if missing)
-    - 'mask': dict of modality_name -> bool (True if modality present)
-    - 'y': label tensor (int)
-    - 'id': candidate ID (str)
+    A 2-D text tensor holds cached views of the same CV (view 0 is the original text,
+    the others are augmented). Augmentations are used only when ``augment`` is True.
     """
 
-    def __init__(
-        self,
-        split_csv: str | Path,
-        config: dict[str, Any],
-        split: str,
-        transforms: Optional[dict[str, Callable]] = None,
-    ):
-        """
-        Args:
-            split_csv: Path to train/validation/test CSV from Task 3 pipeline.
-            config: Full config dict from params.yaml (with 'model', 'data' keys).
-            split: 'train' | 'validation' | 'test' — used for logging/transforms.
-            transforms: Optional dict of modality_name -> transform callable.
-        """
-        self.split = split
-        self.config = config
-        self.modalities = config.get("model", {}).get("modalities", ["text"])
-        self.transforms = transforms or {}
-
-        # Load split data
-        df = pd.read_csv(split_csv, encoding="utf-8-sig")
-        self.df = df.reset_index(drop=True)
-
-        # Label encoding
-        self.label_to_idx = {label: i for i, label in enumerate(sorted(df["Category"].unique()))}
-        self.idx_to_label = {i: label for label, i in self.label_to_idx.items()}
-        self.num_classes = len(self.label_to_idx)
-
-        # Build item list for fast __getitem__
-        self.items = []
-        for _, row in self.df.iterrows():
-            item = {
-                "id": str(row["ID"]),
-                "text": row["Resume_str"] if pd.notna(row["Resume_str"]) else "",
-                "label": self.label_to_idx[row["Category"]],
-            }
-            self.items.append(item)
+    def __init__(self, records: list[dict[str, Any]], augment: bool = False, tabular_noise: float = 0.0):
+        self.records = records
+        self.augment = augment
+        self.tabular_noise = tabular_noise
+        first = records[0]
+        self.modalities = [name for name in ("text", "tabular") if name in first]
 
     def __len__(self) -> int:
-        return len(self.items)
+        return len(self.records)
 
-    def __getitem__(self, idx: int) -> dict[str, Any]:
-        item = self.items[idx]
-
-        inputs = {}
-        mask = {}
-
-        # Text modality (always present in our data)
-        if "text" in self.modalities:
-            text = item["text"]
-            if text is None or (isinstance(text, float) and pd.isna(text)):
-                text = ""
-            # Apply text transform if provided
-            if "text" in self.transforms:
-                text = self.transforms["text"](text)
-            inputs["text"] = text
-            mask["text"] = True  # We always have text (empty string if missing)
-
-        # Placeholder for future structured modality (O*NET retrieval, etc.)
-        # For now, mark as missing
-        if "structured" in self.modalities:
-            inputs["structured"] = None
-            mask["structured"] = False
-
-        return {
-            "inputs": inputs,
-            "mask": mask,
-            "y": torch.tensor(item["label"], dtype=torch.long),
-            "id": item["id"],
-        }
-
-    def get_class_weights(self) -> torch.Tensor:
-        """Compute class weights for imbalanced dataset (inverse frequency)."""
-        labels = [item["label"] for item in self.items]
-        class_counts = torch.bincount(torch.tensor(labels), minlength=self.num_classes)
-        weights = 1.0 / class_counts.float()
-        weights[class_counts == 0] = 0.0
-        return weights / weights.sum() * self.num_classes
+    def __getitem__(self, index: int) -> dict[str, Any]:
+        record = self.records[index]
+        inputs, mask = {}, {}
+        for name in self.modalities:
+            value = record[name]
+            present = record.get(f"has_{name}", value is not None)
+            if name == "text" and isinstance(value, torch.Tensor) and value.dim() == 2:
+                view = int(torch.randint(len(value), ())) if self.augment else 0
+                value = value[view]
+            if name == "tabular" and self.augment and self.tabular_noise > 0:
+                value = value + self.tabular_noise * torch.randn_like(value)
+            inputs[name], mask[name] = value, bool(present)
+        return {"inputs": inputs, "mask": mask, "id": record["id"],
+                "y": torch.tensor(record["label"], dtype=torch.long)}
 
 
-def load_index(split_csv: str | Path, split: str) -> list[dict]:
-    """Load items from split CSV for direct dataset construction.
-
-    Returns list of dicts with keys: id, text, label.
-    """
-    df = pd.read_csv(split_csv, encoding="utf-8-sig")
-    label_to_idx = {label: i for i, label in enumerate(sorted(df["Category"].unique()))}
-    items = []
-    for _, row in df.iterrows():
-        items.append({
-            "id": str(row["ID"]),
-            "text": row["Resume_str"] if pd.notna(row["Resume_str"]) else "",
-            "label": label_to_idx[row["Category"]],
-        })
-    return items
+def load_split(config: dict[str, Any], split: str) -> pd.DataFrame:
+    path = PROJECT_ROOT / config["paths"]["processed"]["splits_dir"] / f"{split}.csv"
+    return pd.read_csv(path, encoding="utf-8-sig")
 
 
-def get_datasets(
-    config: dict[str, Any],
-    transforms: Optional[dict[str, Callable]] = None,
-) -> tuple[MultimodalDataset, MultimodalDataset, MultimodalDataset]:
-    """Convenience function to load train/val/test datasets.
+def load_splits(config: dict[str, Any], modalities: list[str]) -> tuple[dict[str, list], list[str], dict]:
+    """Records of the three splits, the label list and the train-only feature scaling."""
+    frames = {name: load_split(config, name) for name in ("train", "validation", "test")}
+    labels = sorted(frames["train"]["Category"].unique())
+    index = {label: position for position, label in enumerate(labels)}
+    processed = config["paths"]["processed"]
+    records: dict[str, list] = {}
+    scaling: dict[str, torch.Tensor] = {}
 
-    Args:
-        config: Full config from params.yaml.
-        transforms: Dict of modality -> transform (applied in __getitem__).
-
-    Returns:
-        (train_dataset, val_dataset, test_dataset)
-    """
-    processed_dir = Path(config["paths"]["processed"]["root"])
-    splits_dir = processed_dir / "splits"
-
-    train_ds = MultimodalDataset(
-        splits_dir / "train.csv", config, "train", transforms
-    )
-    val_ds = MultimodalDataset(
-        splits_dir / "validation.csv", config, "validation", transforms
-    )
-    test_ds = MultimodalDataset(
-        splits_dir / "test.csv", config, "test", transforms
-    )
-
-    return train_ds, val_ds, test_ds
+    for split, frame in frames.items():
+        rows = [{"id": str(row.ID), "label": index[row.Category]} for row in frame.itertuples()]
+        if "text" in modalities:
+            cache = torch.load(PROJECT_ROOT / processed["features_dir"] / f"{split}.pt", weights_only=True)
+            if cache["ids"] != [row["id"] for row in rows]:
+                raise ValueError(f"Text feature cache does not match the {split} split; rerun src.features.")
+            for row, value, present in zip(rows, cache["embeddings"], cache["present"]):
+                row["text"], row["has_text"] = value.float(), bool(present)
+        if "tabular" in modalities:
+            table = pd.read_csv(Path(PROJECT_ROOT / processed["tabular_dir"] / f"{split}.csv"))
+            table = table.set_index(table["ID"].astype(str)).loc[[row["id"] for row in rows]]
+            present = table["has_tabular"].to_numpy(dtype=bool)
+            values = torch.tensor(table.drop(columns=["ID", "has_tabular"]).to_numpy(dtype="float32"))
+            if split == "train":
+                scaling = {"mean": values[present].mean(dim=0), "std": values[present].std(dim=0).clamp(min=1e-6)}
+            values = (values - scaling["mean"]) / scaling["std"]
+            for row, value, has in zip(rows, values, present):
+                row["tabular"], row["has_tabular"] = value, bool(has)
+        records[split] = rows
+    return records, labels, scaling

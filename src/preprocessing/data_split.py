@@ -181,8 +181,9 @@ def main() -> None:
     parser.add_argument("--output", default=None)
     args = parser.parse_args()
     config = load_config(args.config)
-    source = Path(args.source) if args.source else PROJECT_ROOT / config["paths"]["interim"]["kaggle_csv"]
-    output = Path(args.output) if args.output else PROJECT_ROOT / "data" / "processed" / "splits"
+    source = Path(args.source) if args.source else (
+        PROJECT_ROOT / config["paths"]["processed"]["text_dir"] / "kaggle_text_preprocessed.csv")
+    output = Path(args.output) if args.output else PROJECT_ROOT / config["paths"]["processed"]["splits_dir"]
     split_from_config(config, source, output)
     print(f"Candidate split completed: {output}")
 

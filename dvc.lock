@@ -7,6 +7,10 @@ stages:
       hash: md5
       md5: a67f87e78969c847105b09e8deae7c9b
       size: 56273235
+    - path: src/ingestion/ingest_kaggle.py
+      hash: md5
+      md5: d3ac11165585b12979b934432fca5fc3
+      size: 6453
     outs:
     - path: data/interim/kaggle/resumes.csv
       hash: md5
@@ -14,11 +18,11 @@ stages:
       size: 56239062
     - path: logs/ingestion_kaggle.log
       hash: md5
-      md5: 642b0ce425eef7e1b8aeeb3c76167080
+      md5: 27e86f73382910463dff0a99ab1118bc
       size: 147
     - path: reports/kaggle_ingestion_report.json
       hash: md5
-      md5: 70932dbdb6e7b68d6a01e70e58b32b20
+      md5: 3527f07d0fcac26302dccbd590924208
       size: 1579
   onet_ingestion:
     cmd: python -m src.ingestion.ingest_onet
@@ -39,14 +43,18 @@ stages:
       hash: md5
       md5: f2a7171b051e9844e165cd011f409203
       size: 3461375
+    - path: src/ingestion/ingest_onet.py
+      hash: md5
+      md5: 8e211abfef66136fc2a0d104e6e3366e
+      size: 5910
     outs:
     - path: logs/ingestion_onet.log
       hash: md5
-      md5: f449260b2f202eab594a3d6ad074018a
+      md5: d921bdb82c4fc4d9a24e4fe128e0b57c
       size: 466
     - path: reports/onet_ingestion_report.json
       hash: md5
-      md5: d1873a85f8cbd3795f0cc2301db92f33
+      md5: 9be9cf60f054bfc33dc54208d81a29b3
       size: 3717
   onet_validation:
     cmd: python -m src.ingestion.validate_onet
@@ -67,14 +75,18 @@ stages:
       hash: md5
       md5: f2a7171b051e9844e165cd011f409203
       size: 3461375
+    - path: src/ingestion/validate_onet.py
+      hash: md5
+      md5: 87e1fdff0c799469121c12808033ac09
+      size: 6669
     outs:
     - path: logs/onet_consistency.log
       hash: md5
-      md5: b80e6e7e8e74d4f0cb211beb6c783c26
+      md5: 60590a9bd3efe70042b376c5bddf60ac
       size: 202
     - path: reports/onet_consistency_report.json
       hash: md5
-      md5: 8f685bb0db5c58f5efee69c35c9dca10
+      md5: 0450a2b2b3bfa3c5a1a770470eacd439
       size: 1245
   onet_preparation:
     cmd: python -m src.ingestion.prepare_onet
@@ -95,6 +107,10 @@ stages:
       hash: md5
       md5: f2a7171b051e9844e165cd011f409203
       size: 3461375
+    - path: src/ingestion/prepare_onet.py
+      hash: md5
+      md5: 153809ed808b9e0e86b730bea4b39477
+      size: 6007
     outs:
     - path: data/interim/onet/essential_skills.csv
       hash: md5
@@ -114,19 +130,15 @@ stages:
       size: 3497880
     - path: logs/prepare_onet.log
       hash: md5
-      md5: 75e99e3ff9409ff3397965263aa0e5f3
+      md5: 036ca99b5841863eb46ee1235f9ac5a6
       size: 462
     - path: reports/onet_preparation_report.json
       hash: md5
-      md5: dcc5ba7aafa58c1fca09a22f3779f984
+      md5: 5f555f02c3cfb5aba786c84868e1d2d5
       size: 3006
   validation:
     cmd: python -m src.validation.run_validation
     deps:
-    - path: configs/params.yaml
-      hash: md5
-      md5: 1212bc0da620d474309ea2cd79253271
-      size: 5357
     - path: data/interim/kaggle/resumes.csv
       hash: md5
       md5: 4531f8b97d6406202c647e3ab9f9e606
@@ -147,30 +159,107 @@ stages:
       hash: md5
       md5: 99599a2eabca7013f982b9874968e52c
       size: 3497880
-    - path: src/validation/data_quality.py
+    - path: src/validation
       hash: md5
-      md5: cbdbf33c1b6c5cf697b077b885496908
-      size: 8125
-    - path: src/validation/run_validation.py
-      hash: md5
-      md5: db99a67068d5e1beaa89a7224c388cc2
-      size: 3175
+      md5: 9c8a56d21c96d897f5a22fe92103aa89.dir
+      size: 29894
+      nfiles: 6
+    params:
+      configs/params.yaml:
+        kaggle:
+          output_file: data/interim/kaggle/resumes.csv
+          quality:
+            duplicate_text_is_critical: false
+            id_dtype: integer
+            max_blank_text_rate: 0.02
+            max_duplicate_rate: 0.0
+            max_missing_value_rate: 0.05
+            text_dtype: string
+            valid_categories:
+          report_file: reports/kaggle_ingestion_report.json
+          required_columns:
+          - ID
+          - Resume_str
+          - Resume_html
+          - Category
+        onet:
+          interim_files:
+            essential_skills: data/interim/onet/essential_skills.csv
+            occupations: data/interim/onet/occupations.csv
+            software_skills: data/interim/onet/software_skills.csv
+            task_statements: data/interim/onet/task_statements.csv
+          quality:
+            legitimate_blank_fields:
+              essential_skills:
+              - Recommend Suppress
+              - Not Relevant
+              - N
+              - Standard Error
+              - Lower CI Bound
+              - Upper CI Bound
+              task_statements:
+              - Incumbents Responding
+            max_duplicate_rate: 0.01
+            max_invalid_code_rate: 0.01
+            max_missing_value_rate: 0.1
+            numeric_ranges:
+              essential_skills:
+                Data Value:
+                - 0.0
+                - 5.0
+              task_statements:
+                Incumbents Responding:
+                - 0.0
+                - 
+          raw_files:
+            essential_skills: data/raw/onet/essential_skills.csv
+            occupation_data: data/raw/onet/occupation_data.csv
+            software_skills: data/raw/onet/software_skills.csv
+            task_statements: data/raw/onet/task_statements.csv
+          required_columns:
+            essential_skills:
+            - O*NET-SOC Code
+            - Title
+            - Element ID
+            - Element Name
+            - Scale ID
+            - Scale Name
+            - Data Value
+            occupation_data:
+            - O*NET-SOC Code
+            - Title
+            - Description
+            software_skills:
+            - O*NET-SOC Code
+            - Title
+            - Workplace Example
+            - Element ID
+            - Element Name
+            - Hot Technology
+            - In Demand
+            task_statements:
+            - O*NET-SOC Code
+            - Title
+            - Task ID
+            - Task
+        validation:
+          allow_empty_categories: false
+          critical_duplicate_rate: 0.1
+          critical_missing_value_rate: 0.2
+          warn_on_duplicate_rate: 0.01
+          warn_on_missing_value_rate: 0.02
     outs:
     - path: reports/data_quality_report.json
       hash: md5
-      md5: b2b3799baeb7277d2c527f3abe4f81c0
-      size: 3415
+      md5: 6aa3265ec8fd03efda9e6dd90d09fcea
+      size: 3518
     - path: reports/stage_validation_report.json
       hash: md5
-      md5: 49ca8eef2d7fd67388d300918966ef79
-      size: 1085
+      md5: 40f3de94ea5eb64a953fdf994a5af865
+      size: 1156
   preprocessing:
     cmd: python -m src.preprocessing.text_preprocessing
     deps:
-    - path: configs/params.yaml
-      hash: md5
-      md5: 1212bc0da620d474309ea2cd79253271
-      size: 5357
     - path: data/interim/kaggle/resumes.csv
       hash: md5
       md5: 4531f8b97d6406202c647e3ab9f9e606
@@ -181,8 +270,15 @@ stages:
       size: 268033
     - path: src/preprocessing/text_preprocessing.py
       hash: md5
-      md5: bdf8b5d9b7b029be6d3b4347863f41b4
-      size: 3160
+      md5: c4ce367a62f284670b074f70a0e55306
+      size: 3139
+    params:
+      configs/params.yaml:
+        preprocessing:
+          lowercase_text: false
+          max_text_length: 15000
+          normalize_whitespace: true
+          preserve_raw: true
     outs:
     - path: data/processed/structured
       hash: md5
@@ -200,46 +296,55 @@ stages:
   alignment:
     cmd: python -m src.alignment.occupation_alignment
     deps:
-    - path: configs/params.yaml
-      hash: md5
-      md5: 1212bc0da620d474309ea2cd79253271
-      size: 5357
-    - path: data/interim/kaggle/resumes.csv
-      hash: md5
-      md5: 4531f8b97d6406202c647e3ab9f9e606
-      size: 56239062
     - path: data/interim/onet/occupations.csv
       hash: md5
       md5: 0add9add81ff5939ff6c2860dbc34909
       size: 268033
+    - path: data/processed/splits/train.csv
+      hash: md5
+      md5: bab7acdd7111655faf1706850d606bf6
+      size: 38538450
     - path: src/alignment/occupation_alignment.py
       hash: md5
-      md5: 4110c487bfe5850de09b905119bda377
-      size: 6645
+      md5: 358035be0157f1afea35de9294215747
+      size: 4685
+    params:
+      configs/params.yaml:
+        alignment:
+          ambiguous_threshold: 0.05
+          markdown_path: reports/multimodal_alignment_report.md
+          max_candidates_per_category: 5
+          method: tfidf_cosine
+          report_path: reports/multimodal_alignment_report.json
+          similarity_threshold: 0.1
     outs:
     - path: reports/multimodal_alignment_report.json
       hash: md5
-      md5: 2d199ff5af0d8fa5e0df706fc508c00f
-      size: 34295
+      md5: 956a5d3981eae84fb7aac39a5779e8df
+      size: 19458
     - path: reports/multimodal_alignment_report.md
       hash: md5
-      md5: aa19e87484f6c30a579c6c51e1501e6e
-      size: 2147
+      md5: 9812833c6c02f6bb28666fe396156ab6
+      size: 3817
   candidate_split:
     cmd: python -m src.preprocessing.data_split
     deps:
-    - path: configs/params.yaml
+    - path: data/processed/text/kaggle_text_preprocessed.csv
       hash: md5
-      md5: 1212bc0da620d474309ea2cd79253271
-      size: 5357
-    - path: data/interim/kaggle/resumes.csv
-      hash: md5
-      md5: 4531f8b97d6406202c647e3ab9f9e606
-      size: 56239062
+      md5: e152080d6dcdd73408634bfd7dca21c9
+      size: 55076982
     - path: src/preprocessing/data_split.py
       hash: md5
-      md5: 4be788818ec4aa4bf8a8d564c1178c1c
-      size: 8391
+      md5: c0f6e954d31dcef10523bfcaf70a3a1b
+      size: 8255
+    params:
+      configs/params.yaml:
+        project.random_seed: 42
+        splits:
+          stratify: true
+          test: 0.15
+          train: 0.7
+          validation: 0.15
     outs:
     - path: data/processed/splits/split_statistics.json
       hash: md5
@@ -247,13 +352,392 @@ stages:
       size: 2308
     - path: data/processed/splits/test.csv
       hash: md5
-      md5: d5b9787b0117a7b34d2de935b5f7c214
-      size: 8675434
+      md5: 04a1df8332f1e9854ad1d60dcda8e541
+      size: 8491501
     - path: data/processed/splits/train.csv
       hash: md5
-      md5: 28774af4962362505a3461095c36c4b9
-      size: 39346399
+      md5: bab7acdd7111655faf1706850d606bf6
+      size: 38538450
     - path: data/processed/splits/validation.csv
       hash: md5
-      md5: 044870370bb7e85ccca47222b9593106
-      size: 8217307
+      md5: 7dd6146bf6f1cae44bc5061681a45731
+      size: 8047109
+  tabular_features:
+    cmd: python -m src.data.tabular_features
+    deps:
+    - path: data/interim/onet/occupations.csv
+      hash: md5
+      md5: 0add9add81ff5939ff6c2860dbc34909
+      size: 268033
+    - path: data/interim/onet/software_skills.csv
+      hash: md5
+      md5: d5ff3b825d333ac21ef1d148c8cbd57d
+      size: 3557548
+    - path: data/interim/onet/task_statements.csv
+      hash: md5
+      md5: 99599a2eabca7013f982b9874968e52c
+      size: 3497880
+    - path: data/processed/splits/test.csv
+      hash: md5
+      md5: 04a1df8332f1e9854ad1d60dcda8e541
+      size: 8491501
+    - path: data/processed/splits/train.csv
+      hash: md5
+      md5: bab7acdd7111655faf1706850d606bf6
+      size: 38538450
+    - path: data/processed/splits/validation.csv
+      hash: md5
+      md5: 7dd6146bf6f1cae44bc5061681a45731
+      size: 8047109
+    - path: src/data/tabular_features.py
+      hash: md5
+      md5: 60753d6cc83ecc2e19cb40f958dd09a2
+      size: 6774
+    outs:
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+  features:
+    cmd: python -m src.features
+    deps:
+    - path: data/processed/splits/test.csv
+      hash: md5
+      md5: 04a1df8332f1e9854ad1d60dcda8e541
+      size: 8491501
+    - path: data/processed/splits/train.csv
+      hash: md5
+      md5: bab7acdd7111655faf1706850d606bf6
+      size: 38538450
+    - path: data/processed/splits/validation.csv
+      hash: md5
+      md5: 7dd6146bf6f1cae44bc5061681a45731
+      size: 8047109
+    - path: src/data/augmentations.py
+      hash: md5
+      md5: 43af5183fa79409ae25c2e70b85c0402
+      size: 6149
+    - path: src/features.py
+      hash: md5
+      md5: 2d3d4c04bc17bee7764826df3ce55905
+      size: 2992
+    - path: src/models/encoders/text_encoder.py
+      hash: md5
+      md5: 12afcf83a0b05b1c53b960d21de02ea1
+      size: 4358
+    params:
+      configs/params.yaml:
+        augmentations:
+          enabled: true
+          synonym_replacement_prob: 0.1
+          synonym_replacement_n: 5
+          random_deletion_prob: 0.05
+          random_swap_n: 3
+          random_insertion_prob: 0.1
+          random_insertion_n: 3
+          tabular_noise: 0.05
+        features:
+          batch_size: 16
+          augmented_views: 1
+        model.encoders.text:
+          name: distilbert-base-uncased
+          pooling: mean
+          max_length: 512
+          max_windows: 3
+          unfreeze_last_n: 0
+          dropout: 0.2
+        project.random_seed: 42
+    outs:
+    - path: data/features
+      hash: md5
+      md5: f86f5a3462589b2615e5f4a1c5beef66.dir
+      size: 13016316
+      nfiles: 3
+  train:
+    cmd: python -m src.train
+    deps:
+    - path: data/features
+      hash: md5
+      md5: f86f5a3462589b2615e5f4a1c5beef66.dir
+      size: 13016316
+      nfiles: 3
+    - path: data/processed/splits/train.csv
+      hash: md5
+      md5: bab7acdd7111655faf1706850d606bf6
+      size: 38538450
+    - path: data/processed/splits/validation.csv
+      hash: md5
+      md5: 7dd6146bf6f1cae44bc5061681a45731
+      size: 8047109
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: src/data
+      hash: md5
+      md5: 3628621bc25e37756398a7ce725a1eef.dir
+      size: 44729
+      nfiles: 9
+    - path: src/models
+      hash: md5
+      md5: 52f54c6ae5ee4318a0253a0a56ac350b.dir
+      size: 47807
+      nfiles: 16
+    - path: src/train.py
+      hash: md5
+      md5: 104a04b44ce3b6d3bc6a6f5cef18f444
+      size: 2428
+    - path: src/training
+      hash: md5
+      md5: 77906ef845c6d430e113ed176e450169.dir
+      size: 15491
+      nfiles: 3
+    params:
+      configs/params.yaml:
+        augmentations:
+          enabled: true
+          synonym_replacement_prob: 0.1
+          synonym_replacement_n: 5
+          random_deletion_prob: 0.05
+          random_swap_n: 3
+          random_insertion_prob: 0.1
+          random_insertion_n: 3
+          tabular_noise: 0.05
+        model:
+          modalities:
+          - text
+          - tabular
+          encoders:
+            text:
+              name: distilbert-base-uncased
+              pooling: mean
+              max_length: 512
+              max_windows: 3
+              unfreeze_last_n: 0
+              dropout: 0.2
+            tabular:
+              hidden_dim: 128
+              dropout: 0.2
+          fusion:
+            name: gated
+            dim: 256
+            dropout: 0.1
+          head:
+            hidden_dims:
+            - 128
+            dropout: 0.3
+            activation: relu
+          modality_dropout: 0.1
+          auxiliary_loss_weight: 0.3
+          class_weights: true
+        project.random_seed: 42
+        training:
+          batch_size: 32
+          epochs: 40
+          backbone_lr: 2e-05
+          encoder_lr: 0.001
+          fusion_lr: 0.001
+          head_lr: 0.001
+          weight_decay: 0.01
+          warmup_ratio: 0.1
+          max_grad_norm: 1.0
+          early_stopping_patience: 6
+          early_stopping_metric: val_macro_f1
+          early_stopping_mode: max
+          mixed_precision: true
+          num_workers: 0
+    outs:
+    - path: models/model.pt
+      hash: md5
+      md5: bf6d438b5776d9edfbe466c88125a270
+      size: 1671052
+    - path: reports/plots/train
+      hash: md5
+      md5: df499b1dca0b0698767265c4cd34f357.dir
+      size: 62092
+      nfiles: 1
+    - path: reports/training_history.json
+      hash: md5
+      md5: f0aeb492a045d8b60af622f3eac83790
+      size: 7768
+  evaluate:
+    cmd: python -m src.evaluate
+    deps:
+    - path: data/features
+      hash: md5
+      md5: f86f5a3462589b2615e5f4a1c5beef66.dir
+      size: 13016316
+      nfiles: 3
+    - path: data/processed/splits/test.csv
+      hash: md5
+      md5: 04a1df8332f1e9854ad1d60dcda8e541
+      size: 8491501
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: models/model.pt
+      hash: md5
+      md5: bf6d438b5776d9edfbe466c88125a270
+      size: 1671052
+    - path: src/data
+      hash: md5
+      md5: 3628621bc25e37756398a7ce725a1eef.dir
+      size: 44729
+      nfiles: 9
+    - path: src/evaluate.py
+      hash: md5
+      md5: 5e7d87431afe457c16f6f15eebadfe77
+      size: 2934
+    - path: src/models
+      hash: md5
+      md5: 52f54c6ae5ee4318a0253a0a56ac350b.dir
+      size: 47807
+      nfiles: 16
+    - path: src/training
+      hash: md5
+      md5: 77906ef845c6d430e113ed176e450169.dir
+      size: 15491
+      nfiles: 3
+    outs:
+    - path: reports/metrics.json
+      hash: md5
+      md5: 7393e04ef6ae61239552c7af7645a650
+      size: 468
+    - path: reports/plots/eval
+      hash: md5
+      md5: ded7ae70d38e4c1310b9379e27f57930.dir
+      size: 102299
+      nfiles: 2
+  baselines:
+    cmd: python scripts/run_baselines.py
+    deps:
+    - path: data/features
+      hash: md5
+      md5: f86f5a3462589b2615e5f4a1c5beef66.dir
+      size: 13016316
+      nfiles: 3
+    - path: data/processed/splits/test.csv
+      hash: md5
+      md5: 04a1df8332f1e9854ad1d60dcda8e541
+      size: 8491501
+    - path: data/processed/splits/train.csv
+      hash: md5
+      md5: bab7acdd7111655faf1706850d606bf6
+      size: 38538450
+    - path: data/processed/splits/validation.csv
+      hash: md5
+      md5: 7dd6146bf6f1cae44bc5061681a45731
+      size: 8047109
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: scripts/run_baselines.py
+      hash: md5
+      md5: 4214cceb51dae22dd8143687fb49dc19
+      size: 9386
+    - path: src/data
+      hash: md5
+      md5: 3628621bc25e37756398a7ce725a1eef.dir
+      size: 44729
+      nfiles: 9
+    - path: src/models
+      hash: md5
+      md5: 52f54c6ae5ee4318a0253a0a56ac350b.dir
+      size: 47807
+      nfiles: 16
+    - path: src/training
+      hash: md5
+      md5: 77906ef845c6d430e113ed176e450169.dir
+      size: 15491
+      nfiles: 3
+    params:
+      configs/params.yaml:
+        augmentations:
+          enabled: true
+          synonym_replacement_prob: 0.1
+          synonym_replacement_n: 5
+          random_deletion_prob: 0.05
+          random_swap_n: 3
+          random_insertion_prob: 0.1
+          random_insertion_n: 3
+          tabular_noise: 0.05
+        experiments:
+          seeds:
+          - 42
+          - 43
+          - 44
+          variants:
+            unimodal-texte:
+              model.modalities:
+              - text
+            unimodal-tabulaire:
+              model.modalities:
+              - tabular
+            fusion-simple-concat:
+              model.fusion.name: concat
+            fusion-simple-late:
+              model.fusion.name: late
+            fusion-retenue:
+              model.fusion.name: gated
+        model:
+          modalities:
+          - text
+          - tabular
+          encoders:
+            text:
+              name: distilbert-base-uncased
+              pooling: mean
+              max_length: 512
+              max_windows: 3
+              unfreeze_last_n: 0
+              dropout: 0.2
+            tabular:
+              hidden_dim: 128
+              dropout: 0.2
+          fusion:
+            name: gated
+            dim: 256
+            dropout: 0.1
+          head:
+            hidden_dims:
+            - 128
+            dropout: 0.3
+            activation: relu
+          modality_dropout: 0.1
+          auxiliary_loss_weight: 0.3
+          class_weights: true
+        training:
+          batch_size: 32
+          epochs: 40
+          backbone_lr: 2e-05
+          encoder_lr: 0.001
+          fusion_lr: 0.001
+          head_lr: 0.001
+          weight_decay: 0.01
+          warmup_ratio: 0.1
+          max_grad_norm: 1.0
+          early_stopping_patience: 6
+          early_stopping_metric: val_macro_f1
+          early_stopping_mode: max
+          mixed_precision: true
+          num_workers: 0
+    outs:
+    - path: reports/baseline_comparison.json
+      hash: md5
+      md5: b899ed5fd9da37d318cea50e9d5ca1af
+      size: 29779
+    - path: reports/baseline_comparison.md
+      hash: md5
+      md5: 791caac860d83baf8dba13524fd29dc3
+      size: 726
+    - path: reports/plots/comparison
+      hash: md5
+      md5: ef632401bd6c61b21538fd0b622c8abb.dir
+      size: 847235
+      nfiles: 11

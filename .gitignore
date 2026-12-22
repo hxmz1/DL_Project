@@ -44,7 +44,10 @@ reports/onet_preparation_report.json
 reports/TASK3_DEMONSTRATION.mp4
 reports/task4_demo.mp4
 
-# MLflow runs and model checkpoints (local only)
-mlruns/
-models/
+# MLflow runs and model checkpoints (local only; leading slash keeps src/models tracked)
+/mlruns/
+/models/
 params.yaml
+# Resume PDFs and local backups stay on disk, out of Git (personal data)
+data/raw/kaggle/extracted/data/
+reports/backups/

@@ -55,6 +55,10 @@ def validate_kaggle_dataframe(df: pd.DataFrame, config: dict[str, Any]) -> dict[
     duplicate_ids = int(df["ID"].duplicated().sum())
     duplicate_rows = int(df.duplicated().sum())
     missing_rate = safe_missing_rate(df)
+    lengths = resume_series.fillna("").str.len().astype(float)
+    low, high = lengths.quantile(0.25), lengths.quantile(0.75)
+    fence = 3 * (high - low)
+    outliers = int(((lengths < low - fence) | (lengths > high + fence)).sum())
 
     warnings: list[str] = []
     errors: list[str] = []
@@ -78,6 +82,8 @@ def validate_kaggle_dataframe(df: pd.DataFrame, config: dict[str, Any]) -> dict[
         errors.append(f"Found {duplicate_ids} duplicate IDs.")
     if duplicate_rows > 0:
         warnings.append(f"Found {duplicate_rows} exact duplicate rows.")
+    if outliers > 0:
+        warnings.append(f"Found {outliers} resume length outliers (beyond 3 IQR); rows are kept.")
     if missing_rate > config.get("validation", {}).get("critical_missing_value_rate", 0.20):
         errors.append("Missing-value rate exceeds the critical threshold.")
     elif missing_rate > config.get("validation", {}).get("warn_on_missing_value_rate", 0.02):
@@ -98,6 +104,7 @@ def validate_kaggle_dataframe(df: pd.DataFrame, config: dict[str, Any]) -> dict[
             "missing_ids": missing_ids,
             "duplicate_ids": duplicate_ids,
             "duplicate_rows": duplicate_rows,
+            "length_outliers": outliers,
             "unique_categories": int(df["Category"].nunique(dropna=False)),
         },
     }

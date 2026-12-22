@@ -1,136 +1,100 @@
-# Candidate Screening AI - DataOps and Multimodal Fusion Preparation
+# Assistant de présélection de candidatures (projet 6)
 
-## Project overview
+Classification de CV en 24 familles de métiers à partir de deux modalités : le texte du CV (DistilBERT) et 33 caractéristiques numériques (profil et similarité avec les métiers O*NET), combinées par une porte multimodale.
 
-This project prepares a reproducible DataOps pipeline for 2,484 Kaggle resumes and 69,875 O*NET records. It implements ingestion, validation, preprocessing, exploratory alignment, reporting, DVC versioning, pytest coverage, and a proposed future fusion architecture.
+Outil d'orientation pédagogique : il ne doit pas servir à accepter ou refuser une candidature.
 
-Kaggle and O*NET do not provide a verified candidate-to-occupation relationship. Semantic alignment is exploratory only and is never represented as ground truth.
-
-## Prerequisites
-
-- Windows 10/11
-- Python 3.11
-- Git
-- DVC Python package
-
-## Environment setup
+## Installation
 
 ```powershell
-cd C:\Users\Asus\Desktop\DL_Project
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
 ```
-
-## Dataset recovery
-
-The independent source directory is the read-only source of truth:
-
-- Kaggle: `C:\Users\Asus\Desktop\data-dl\kaggle\archive (4).zip`
-- O*NET: `C:\Users\Asus\Desktop\data-dl\onet\`
-
-Do not modify, replace, or synthesize data in `C:\Users\Asus\Desktop\data-dl`. Recover:
-
-- `Resume/Resume.csv` from the Kaggle ZIP to `data/raw/kaggle/extracted/Resume/Resume.csv`
-- `occupation_data.csv`
-- `software_skills.csv`
-- `essential_skills.csv`
-- `task_statements.csv`
-
-into `data/raw/onet/`.
-
-Synthetic fixtures must exist only under `tests/fixtures/`. The pipeline never creates synthetic raw data.
-
-## Run the pipeline
 
 ```powershell
-python -m src.pipeline.run_pipeline
-make pipeline
+.\.venv\Scripts\Activate.ps1
 ```
 
-DVC reproduction:
+```powershell
+pip install -r requirements.txt
+```
+
+## Données
+
+Les fichiers bruts sont versionnés avec DVC :
+
+```powershell
+dvc pull
+```
+
+Sans accès à un remote, placez `Resume.csv` (jeu Kaggle « Resume Dataset ») dans `data/raw/kaggle/extracted/Resume/` et les quatre CSV O*NET (`occupation_data`, `software_skills`, `essential_skills`, `task_statements`) dans `data/raw/onet/`. Sources et licences : [data card](reports/data_card.md).
+
+## Tout reconstruire
 
 ```powershell
 dvc repro
-dvc status
-dvc push
-dvc pull
 ```
 
-To reproduce with Google Drive after the repository owner has configured credentials:
+Cette commande enchaîne ingestion, contrôles de qualité, prétraitement, découpage, caractéristiques, cache DistilBERT, entraînement, évaluation et comparaison des modèles. Sur CPU, l'extraction des représentations est l'étape la plus longue.
+
+Étapes séparées :
 
 ```powershell
-dvc remote add -d gdrive gdrive://GOOGLE_DRIVE_FOLDER_ID
-dvc remote modify gdrive gdrive_acknowledge_abuse true
-dvc push
-dvc pull
+dvc repro train
 ```
-
-Do not place OAuth tokens or Google credentials in the repository. The first `dvc pull` or
-`dvc push` may open a secure browser authentication flow.
-
-The DVC pipeline stages are isolated: Kaggle/O*NET ingestion, O*NET consistency validation,
-quality validation, preprocessing, candidate-ID splitting, and semantic alignment. A
-candidate split writes only to `data/processed/splits/`.
-
-The repository uses a local DVC remote named `dvc-storage`. For an external remote:
 
 ```powershell
-dvc remote add -d storage s3://your-bucket/candidate-screening
-dvc remote add -d storage gdrive://your-folder-id
+dvc repro evaluate
 ```
 
-No external remote is claimed until configured and tested.
+```powershell
+dvc repro baselines
+```
 
-## Tests and lint
+La préparation des données seule est aussi disponible avec `python -m src.pipeline.run_pipeline`.
+
+## Consulter les expériences
+
+```powershell
+mlflow ui --backend-store-uri ./mlruns
+```
+
+Ouvrir http://127.0.0.1:5000, expérience `candidate_screening_task4_final`. Le tag `model_type` distingue `unimodal-texte`, `unimodal-tabulaire`, `fusion-simple-concat`, `fusion-simple-late` et `fusion-retenue`. `mlruns/` reste local ; le résumé versionné est [baseline_comparison.md](reports/baseline_comparison.md).
+
+## Configuration
+
+`configs/params.yaml` est la source unique. Exemples : `model.modalities`, `model.fusion.name` (`gated`, `concat`, `late`, `cross_attention`), `model.modality_dropout`, `model.encoders.text.unfreeze_last_n`, `training.*`.
+
+## Tests
 
 ```powershell
 python -m pytest -q
-ruff check src tests --ignore LOG015,TRY004
-make test
-make lint
 ```
 
-## CI
+```powershell
+ruff check src tests scripts --ignore LOG015,TRY004
+```
 
-`.github/workflows/ci.yml` installs dependencies, runs linting and pytest, and performs fixture-only quality checks. A workflow file does not prove that GitHub Actions passed; GitHub execution must be verified in the repository Actions page.
-CI also executes `scripts/run_fixture_pipeline.py`, which creates split artifacts only in a temporary directory and must not access production raw data.
+```powershell
+python scripts/run_fixture_pipeline.py
+```
 
-## Data layout
+La dernière commande exécute tout le pipeline sur des CV synthétiques (celle qu'utilise l'intégration continue).
+
+## Organisation
 
 ```text
-data/raw/       recovered source data, DVC-tracked
-data/interim/   intermediate CSV files
-data/processed/ prepared text and structured summaries
-reports/        machine-readable and human-readable reports
-logs/           pipeline and ingestion logs
-tests/fixtures/ passing and deliberately corrupted synthetic fixtures
+src/ingestion, validation, preprocessing, alignment   préparation des données
+src/data          caractéristiques numériques, dataset, collate, augmentations
+src/models        encodeurs, fusion, têtes
+src/training      boucle d'entraînement et suivi MLflow
+configs/          paramètres
+reports/          rapports, métriques, figures
+tests/            tests et fixtures synthétiques
 ```
 
-## Architecture
+## Livrables
 
-```text
-raw data -> ingestion -> validation -> preprocessing -> exploratory alignment -> reports
-```
-
-The fusion package documents future intermediate/hybrid fusion. No multimodal model is trained or evaluated; no candidate-level ground truth is fabricated.
-
-## Main reports
-
-- `reports/TASK3_PRE_IMPLEMENTATION_AUDIT.md`
-- `reports/TASK3_DATA_RECOVERY_REPORT.md`
-- `reports/multimodal_alignment_report.json`
-- `reports/data_card.md`
-- `reports/multimodal_fusion_study.md`
-- `reports/fusion_strategy_recommendation.md`
-- `reports/fusion_architecture_proposal.md`
-- `reports/TASK3_IMPLEMENTATION_REPORT.md`
-- `reports/TASK3_FINAL_VALIDATION_REPORT.md`
-
-## Known limitations
-
-- There is no verified candidate-level Kaggle/O*NET join.
-- SequenceMatcher-based alignment is exploratory and not ground truth.
-- O*NET is an occupational knowledge base, not a candidate-level feature table.
-- Missing modalities and validated structured candidate features are unresolved prerequisites for supervised fusion.
+- Tâche 1 : [cadrage et sources](reports/T1_cadrage_sources.md)
+- Tâche 2 : [collecte des données](reports/T2_collecte.md)
+- Tâche 3 : [rapport PDF](reports/TASK3_REPORT.pdf)
+- Tâche 4 : [rapport PDF](reports/TASK4_REPORT.pdf)

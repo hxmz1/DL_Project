@@ -7,21 +7,18 @@ Preserves semantic meaning while adding diversity.
 from __future__ import annotations
 
 import random
-import re
-from typing import Callable, Optional
 
 import nltk
 from nltk.corpus import wordnet as wn
 
-# Download required NLTK data (run once)
-try:
-    nltk.data.find("corpora/wordnet")
-except LookupError:
-    nltk.download("wordnet", quiet=True)
-try:
-    nltk.data.find("corpora/omw-1.4")
-except LookupError:
-    nltk.download("omw-1.4", quiet=True)
+
+def _ensure_wordnet() -> None:
+    """Fetch WordNet on first use so that importing this module has no side effect."""
+    for resource in ("wordnet", "omw-1.4"):
+        try:
+            nltk.data.find(f"corpora/{resource}.zip")
+        except LookupError:
+            nltk.download(resource, quiet=True)
 
 
 def synonym_replacement(text: str, n: int = 1, prob: float = 0.1) -> str:
@@ -166,6 +163,7 @@ class TextAugmenter:
         random_insertion_prob: float = 0.1,
         random_insertion_n: int = 1,
     ):
+        _ensure_wordnet()
         self.augmentations = []
         if synonym_replacement_prob > 0:
             self.augmentations.append(
@@ -195,7 +193,7 @@ class TextAugmenter:
         return result
 
 
-def get_training_augmentations(config: Optional[dict] = None) -> Optional[TextAugmenter]:
+def get_training_augmentations(config: dict | None = None) -> TextAugmenter | None:
     """Create TextAugmenter from config.
 
     Args:
@@ -219,8 +217,3 @@ def get_training_augmentations(config: Optional[dict] = None) -> Optional[TextAu
         random_insertion_prob=aug_config.get("random_insertion_prob", 0.1),
         random_insertion_n=aug_config.get("random_insertion_n", 1),
     )
-
-
-def identity_transform(x):
-    """Identity transform (no augmentation)."""
-    return x

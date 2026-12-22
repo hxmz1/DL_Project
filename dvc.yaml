@@ -3,6 +3,7 @@ stages:
     cmd: python -m src.ingestion.ingest_kaggle
     deps:
       - data/raw/kaggle/extracted/Resume/Resume.csv
+      - src/ingestion/ingest_kaggle.py
     outs:
       - data/interim/kaggle/resumes.csv
       - reports/kaggle_ingestion_report.json
@@ -15,6 +16,7 @@ stages:
       - data/raw/onet/software_skills.csv
       - data/raw/onet/essential_skills.csv
       - data/raw/onet/task_statements.csv
+      - src/ingestion/ingest_onet.py
     outs:
       - reports/onet_ingestion_report.json
       - logs/ingestion_onet.log
@@ -26,6 +28,7 @@ stages:
       - data/raw/onet/software_skills.csv
       - data/raw/onet/essential_skills.csv
       - data/raw/onet/task_statements.csv
+      - src/ingestion/validate_onet.py
     outs:
       - reports/onet_consistency_report.json
       - logs/onet_consistency.log
@@ -37,6 +40,7 @@ stages:
       - data/raw/onet/software_skills.csv
       - data/raw/onet/essential_skills.csv
       - data/raw/onet/task_statements.csv
+      - src/ingestion/prepare_onet.py
     outs:
       - data/interim/onet/occupations.csv
       - data/interim/onet/software_skills.csv
@@ -53,9 +57,12 @@ stages:
       - data/interim/onet/software_skills.csv
       - data/interim/onet/essential_skills.csv
       - data/interim/onet/task_statements.csv
-      - src/validation/data_quality.py
-      - src/validation/run_validation.py
-      - configs/params.yaml
+      - src/validation
+    params:
+      - configs/params.yaml:
+          - validation
+          - kaggle
+          - onet
     outs:
       - reports/data_quality_report.json
       - reports/stage_validation_report.json
@@ -66,7 +73,9 @@ stages:
       - data/interim/kaggle/resumes.csv
       - data/interim/onet/occupations.csv
       - src/preprocessing/text_preprocessing.py
-      - configs/params.yaml
+    params:
+      - configs/params.yaml:
+          - preprocessing
     outs:
       - data/processed/text/kaggle_text_preprocessed.csv
       - data/processed/text/kaggle_text_summary.json
@@ -75,27 +84,44 @@ stages:
   candidate_split:
     cmd: python -m src.preprocessing.data_split
     deps:
-      - data/interim/kaggle/resumes.csv
+      - data/processed/text/kaggle_text_preprocessed.csv
       - src/preprocessing/data_split.py
-      - configs/params.yaml
+    params:
+      - configs/params.yaml:
+          - splits
+          - project.random_seed
     outs:
       - data/processed/splits/train.csv
       - data/processed/splits/validation.csv
       - data/processed/splits/test.csv
       - data/processed/splits/split_statistics.json
 
+  tabular_features:
+    cmd: python -m src.data.tabular_features
+    deps:
+      - data/processed/splits/train.csv
+      - data/processed/splits/validation.csv
+      - data/processed/splits/test.csv
+      - data/interim/onet/occupations.csv
+      - data/interim/onet/task_statements.csv
+      - data/interim/onet/software_skills.csv
+      - src/data/tabular_features.py
+    outs:
+      - data/processed/tabular
+
   alignment:
     cmd: python -m src.alignment.occupation_alignment
     deps:
-      - data/interim/kaggle/resumes.csv
+      - data/processed/splits/train.csv
       - data/interim/onet/occupations.csv
       - src/alignment/occupation_alignment.py
-      - configs/params.yaml
+    params:
+      - configs/params.yaml:
+          - alignment
     outs:
       - reports/multimodal_alignment_report.json
       - reports/multimodal_alignment_report.md
 
-  # Task 4: Model Training Stages
   features:
     cmd: python -m src.features
     deps:
@@ -104,50 +130,83 @@ stages:
       - data/processed/splits/test.csv
       - src/features.py
       - src/models/encoders/text_encoder.py
-      - configs/params.yaml
+      - src/data/augmentations.py
+    params:
+      - configs/params.yaml:
+          - model.encoders.text
+          - features
+          - augmentations
+          - project.random_seed
     outs:
       - data/features
-    params:
-      - model
 
   train:
     cmd: python -m src.train
     deps:
       - data/processed/splits/train.csv
       - data/processed/splits/validation.csv
-      - data/processed/splits/test.csv
+      - data/processed/tabular
+      - data/features
       - src/train.py
+      - src/training
       - src/models
       - src/data
-      - configs/params.yaml
     params:
-      - model
-      - training
-      - optimizer
-      - scheduler
-      - mlflow
+      - configs/params.yaml:
+          - model
+          - training
+          - augmentations
+          - project.random_seed
     outs:
-      - models/best_model.pt
-      - models/final_model.pt
-      - reports/training_config.json
+      - models/model.pt
+      - reports/training_history.json:
+          cache: false
+    plots:
+      - reports/plots/train:
+          cache: false
+
+  evaluate:
+    cmd: python -m src.evaluate
+    deps:
+      - models/model.pt
+      - data/processed/splits/test.csv
+      - data/processed/tabular
+      - data/features
+      - src/evaluate.py
+      - src/training
+      - src/models
+      - src/data
     metrics:
       - reports/metrics.json:
           cache: false
     plots:
-      - reports/plots
+      - reports/plots/eval:
+          cache: false
 
-  evaluate:
-    cmd: python -m src.evaluate models/best_model.pt
+  baselines:
+    cmd: python scripts/run_baselines.py
     deps:
-      - models/best_model.pt
+      - data/processed/splits/train.csv
+      - data/processed/splits/validation.csv
       - data/processed/splits/test.csv
-      - src/evaluate.py
+      - data/processed/tabular
+      - data/features
+      - scripts/run_baselines.py
+      - src/training
       - src/models
       - src/data
-      - configs/params.yaml
     params:
-      - model
-      - training
+      - configs/params.yaml:
+          - model
+          - training
+          - augmentations
+          - experiments
     metrics:
-      - reports/evaluation/metrics_test.json:
+      - reports/baseline_comparison.json:
+          cache: false
+    outs:
+      - reports/baseline_comparison.md:
+          cache: false
+    plots:
+      - reports/plots/comparison:
           cache: false
