@@ -125,7 +125,7 @@ python -m pytest -q
 python scripts/run_fixture_pipeline.py
 ```
 
-Le workflow GitHub Actions exécute le lint, les tests et le pipeline réduit sur des CV synthétiques. Ces commandes passent en local ; le résultat sur GitHub n'est visible qu'après publication.
+Le workflow GitHub Actions exécute le lint, les tests et le pipeline réduit sur des CV synthétiques. Ces commandes passent en local et le workflow a réussi sur GitHub pour le commit `27f6faa`.
 
 ## 6. Résultats
 
@@ -142,7 +142,7 @@ Le workflow GitHub Actions exécute le lint, les tests et le pipeline réduit su
 
 La référence TF-IDF est déterministe, d'où une seule exécution. La durée par époque ne comprend pas le calcul initial des représentations DistilBERT, fait une fois : environ 61 min pour l'entraînement (augmentation comprise) et 2 min pour chacune des parties validation et test. Les modèles utilisant le texte comptent en plus 66 362 880 paramètres gelés.
 
-![Macro-F1 de test par modèle](plots/comparison/macro_f1_comparison.png)
+![Macro-F1 de test par modèle](figures/comparaison_macro_f1.png)
 
 ### 6.2 Gain par rapport au meilleur unimodal
 
@@ -174,9 +174,9 @@ En retirant des CV les mots de leur catégorie, la référence TF-IDF passe de 0
 
 ### 7.1 Courbes d'apprentissage
 
-![Fusion retenue, graine 42](plots/comparison/fusion-retenue_learning_curves.png)
+![Fusion retenue, graine 42](figures/courbes_fusion-retenue.png)
 
-![Unimodal texte, graine 42](plots/comparison/unimodal-texte_learning_curves.png)
+![Unimodal texte, graine 42](figures/courbes_unimodal-texte.png)
 
 **Sous-apprentissage.** La macro-F1 d'entraînement plafonne vers 0,6 : les représentations gelées limitent ce que les couches supérieures peuvent apprendre. La mesure d'entraînement est prise avec dropout et augmentation, elle est donc pessimiste.
 
@@ -192,7 +192,7 @@ Ces explications sont des hypothèses ; aucune n'a été isolée par une expéri
 
 ### 7.3 Erreurs par classe (fusion retenue, graine 42)
 
-![Matrice de confusion au test](plots/comparison/fusion-retenue_confusion_matrix.png)
+![Matrice de confusion au test](figures/matrice_confusion.png)
 
 Les mieux reconnues : HR (F1 0,79), CONSTRUCTION (0,71), CHEF et TEACHER (0,67). Les moins reconnues : BPO (0,00, 4 CV au test), CONSULTANT (0,08), BANKING (0,09). Confusions fréquentes : ADVOCATE vers HEALTHCARE, ARTS vers TEACHER, FINANCE vers ACCOUNTANT, CONSULTANT vers INFORMATION-TECHNOLOGY. BUSINESS-DEVELOPMENT attire des CV de SALES et de BANKING. Ces catégories désignent des fonctions ou des secteurs qui se recouvrent.
 
@@ -202,7 +202,7 @@ La fusion retenue a 1,8 fois plus de paramètres entraînables que le modèle te
 
 ## 8. Limites
 
-- Les runs ont été produits avant le commit des modifications : leur tag `git_commit` désigne le commit précédent. Relancer après le commit rétablit la traçabilité.
+- Les runs ont été produits avant le commit des modifications : leur tag `git_commit` désigne le commit précédent (`b36b4e4`). Relancer la comparaison rétablirait la traçabilité exacte.
 - Trois graines et un seul découpage : la variance due aux données n'est pas mesurée.
 - Encodeur gelé : aucun résultat sur l'affinage.
 - Corpus anglais d'une seule source ; les catégories viennent de la recherche sur le site d'origine et peuvent être bruitées.
