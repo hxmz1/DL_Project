@@ -88,12 +88,52 @@ dvc repro select_model
 
 Cette commande enchaîne l'optimisation Optuna (40 essais par modèle), l'évaluation sur 10 graines, la robustesse, les explications, la comparaison avec l'encodeur affiné et le choix du modèle final. Compter environ quatre heures sur CPU. Les résultats sont écrits dans `reports/task5/`.
 
+## Tâche 6 : service, surveillance, réentraînement
+
+Reproduire le paquet du modèle (test de non-régression et enregistrement), puis lancer le service :
+
+```powershell
+dvc repro package_model
+```
+
+```powershell
+docker compose up --build
+```
+
+| Adresse | Contenu |
+|---|---|
+| http://localhost:8510 | interface de démonstration |
+| http://localhost:8010/docs | documentation de l'API |
+| http://localhost:5010 | MLflow (registre) |
+| http://localhost:3010 | tableau de bord Grafana |
+| http://localhost:9095/alerts | alertes Prometheus |
+
+Charge, scénario de dérive et réentraînement :
+
+```powershell
+python scripts/load_test.py --url http://localhost:8010
+```
+
+```powershell
+python scripts/simulate_drift.py --url http://localhost:8010
+```
+
+```powershell
+dvc repro retrain
+```
+
+Documentation : [architecture](reports/ARCHITECTURE.md), [model card](reports/MODEL_CARD.md), [data card](reports/data_card.md), [IA responsable](reports/RESPONSIBLE_AI.md).
+
 ## Organisation
 
 ```text
 src/ingestion, validation, preprocessing, alignment   préparation des données
 src/data          caractéristiques numériques, dataset, collate, augmentations
 src/models        encodeurs, fusion, têtes
+src/serving       paquet du modèle, registre, API
+src/monitoring    journal et détection de dérive
+ui/               interface Streamlit
+monitoring/       Prometheus, alertes, Grafana
 src/training      boucle d'entraînement et suivi MLflow
 configs/          paramètres
 reports/          rapports, métriques, figures

@@ -1,0 +1,29 @@
+{
+  "url": "http://127.0.0.1:8010",
+  "results": [
+    {
+      "concurrency": 1,
+      "requests": 100,
+      "errors": 0,
+      "p50_ms": 183.4,
+      "p95_ms": 234.0,
+      "throughput_rps": 5.3
+    },
+    {
+      "concurrency": 4,
+      "requests": 100,
+      "errors": 0,
+      "p50_ms": 428.3,
+      "p95_ms": 538.4,
+      "throughput_rps": 9.2
+    },
+    {
+      "concurrency": 8,
+      "requests": 100,
+      "errors": 0,
+      "p50_ms": 899.3,
+      "p95_ms": 1195.4,
+      "throughput_rps": 8.88
+    }
+  ]
+}

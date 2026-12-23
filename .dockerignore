@@ -1,0 +1,7 @@
+*
+!src
+!configs
+!ui
+!docker
+!scripts/package_model.py
+**/__pycache__

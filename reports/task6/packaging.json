@@ -1,0 +1,20 @@
+{
+  "non_regression": {
+    "examples": 747,
+    "max_probability_gap": 0.0,
+    "max_scaled_feature_gap": 0.0,
+    "test_macro_f1": 0.7390363994564245,
+    "test_accuracy": 0.7845744680851063,
+    "validation_macro_f1": 0.7335358527463791
+  },
+  "thresholds": {
+    "tabular_drift_share": 0.09121212121212094,
+    "text_domain_auc": 0.5679008086253368,
+    "unseen_word_rate": 0.0435154654128678,
+    "prediction_psi": 0.4303184715788042,
+    "confidence_ks": 0.18672830188679243,
+    "missing_text_rate": 0.1,
+    "missing_tabular_rate": 0.1
+  },
+  "window": 100
+}

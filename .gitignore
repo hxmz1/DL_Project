@@ -53,3 +53,8 @@ data/raw/kaggle/extracted/data/
 reports/backups/
 data/task5_cache/
 reports/task5/*.log
+
+# Task 6: request journal (derived personal data) and local outputs
+data/monitoring/
+reports/task6/*.log
+reports/*.mp4

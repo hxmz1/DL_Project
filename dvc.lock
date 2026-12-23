@@ -1077,3 +1077,174 @@ stages:
       hash: md5
       md5: ff631214c77b27bdf295481287bc9973
       size: 3284
+  package_model:
+    cmd: python scripts/package_model.py
+    deps:
+    - path: data/interim/onet/occupations.csv
+      hash: md5
+      md5: 0add9add81ff5939ff6c2860dbc34909
+      size: 268033
+    - path: data/interim/onet/software_skills.csv
+      hash: md5
+      md5: d5ff3b825d333ac21ef1d148c8cbd57d
+      size: 3557548
+    - path: data/interim/onet/task_statements.csv
+      hash: md5
+      md5: 99599a2eabca7013f982b9874968e52c
+      size: 3497880
+    - path: data/processed/splits
+      hash: md5
+      md5: 94e9ac00e9df4ab8f885a18a02208b10.dir
+      size: 55079368
+      nfiles: 4
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: models/task5_finetuned
+      hash: md5
+      md5: 442086ff76aa8199046b9681a2d26037.dir
+      size: 61098348
+      nfiles: 2
+    - path: scripts/package_model.py
+      hash: md5
+      md5: 43e6fbba9d58dca8b1304ccd7d1b462b
+      size: 8948
+    - path: src/monitoring/drift.py
+      hash: md5
+      md5: 9e4870f9585b43969007fdad669c53e3
+      size: 6479
+    - path: src/serving
+      hash: md5
+      md5: 6eff66f107cbf97eac5be2dedb14ce5f.dir
+      size: 22009
+      nfiles: 5
+    params:
+      configs/params.yaml:
+        task6.monitoring:
+          window: 100
+          retention_days: 30
+    outs:
+    - path: models/serving_bundle
+      hash: md5
+      md5: 0f6be4b269f4367efdd85937e0f14fe6.dir
+      size: 277289065
+      nfiles: 12
+    - path: reports/task6/packaging.json
+      hash: md5
+      md5: 206ae097ed9c64733f96278fc87538a9
+      size: 585
+  drift_scenario:
+    cmd: python scripts/simulate_drift.py
+    deps:
+    - path: data/processed/splits/test.csv
+      hash: md5
+      md5: 04a1df8332f1e9854ad1d60dcda8e541
+      size: 8491501
+    - path: models/serving_bundle
+      hash: md5
+      md5: 0f6be4b269f4367efdd85937e0f14fe6.dir
+      size: 277289065
+      nfiles: 12
+    - path: scripts/simulate_drift.py
+      hash: md5
+      md5: 513dc6f947778b7943b881d67c1fc7f7
+      size: 6363
+    - path: src/monitoring/drift.py
+      hash: md5
+      md5: 9e4870f9585b43969007fdad669c53e3
+      size: 6479
+    outs:
+    - path: reports/task6/drift_scenario.json
+      hash: md5
+      md5: 58385c65e4ff0e8c03f77c1db66d121f
+      size: 6648
+    - path: reports/task6/drift_scenario.png
+      hash: md5
+      md5: 50fb914f147a89984f149d0bac6e0e8d
+      size: 143057
+    - path: reports/task6/evidently_drift.html
+      hash: md5
+      md5: 0d287bfe0d9a637a50fd6976d1759758
+      size: 5591106
+  retrain:
+    cmd: python scripts/retrain.py
+    deps:
+    - path: data/processed/splits
+      hash: md5
+      md5: 94e9ac00e9df4ab8f885a18a02208b10.dir
+      size: 55079368
+      nfiles: 4
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: models/serving_bundle
+      hash: md5
+      md5: 0f6be4b269f4367efdd85937e0f14fe6.dir
+      size: 277289065
+      nfiles: 12
+    - path: scripts/finetune_ablation.py
+      hash: md5
+      md5: 2bb96f512e58859cfb7198e6597e9e33
+      size: 7993
+    - path: scripts/retrain.py
+      hash: md5
+      md5: 0b96445476ec79ee1156ab7f540b9cc8
+      size: 5628
+    params:
+      configs/params.yaml:
+        task5.finetune:
+          max_length: 512
+          batch_size: 16
+          epochs: 8
+          patience: 3
+          seeds:
+          - 42
+          - 43
+          - 44
+        task6.retraining:
+          min_macro_f1_gain: 0.0
+          min_drift_gain: 0.02
+    outs:
+    - path: models/challenger
+      hash: md5
+      md5: 56ed8d762f3ffcc85033b4d99b497318.dir
+      size: 31131042
+      nfiles: 1
+    - path: models/challenger_bundle
+      hash: md5
+      md5: 994caba348d7d3846eaacd34e95ada16.dir
+      size: 277289065
+      nfiles: 12
+    - path: reports/task6/retraining.json
+      hash: md5
+      md5: e296699c4947dcf475f067e4416d0a9d
+      size: 833
+  served_model_analysis:
+    cmd: python scripts/evaluate_served.py
+    deps:
+    - path: data/processed/splits/test.csv
+      hash: md5
+      md5: 04a1df8332f1e9854ad1d60dcda8e541
+      size: 8491501
+    - path: models/serving_bundle
+      hash: md5
+      md5: 0f6be4b269f4367efdd85937e0f14fe6.dir
+      size: 277289065
+      nfiles: 12
+    - path: scripts/evaluate_served.py
+      hash: md5
+      md5: dc2837b6c14b5d460698fc19ea7de0c1
+      size: 4387
+    outs:
+    - path: reports/task6/served_confusion.png
+      hash: md5
+      md5: 9b7a45034c9a490c70832d03ec2fd9d4
+      size: 83263
+    - path: reports/task6/served_model.json
+      hash: md5
+      md5: f1bfd2e8484df1dd4a00e876a60bc485
+      size: 4352

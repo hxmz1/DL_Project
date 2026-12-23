@@ -1,0 +1,31 @@
+{
+  "new_labelled_samples": 600,
+  "new_word_share": 0.35,
+  "training": {
+    "validation_macro_f1": 0.7177045209551478,
+    "test_macro_f1": 0.7490264226523271,
+    "epochs": 8
+  },
+  "scores": {
+    "champion": {
+      "clean_macro_f1": 0.74067529912164,
+      "drifted_macro_f1": 0.467822618946506
+    },
+    "challenger": {
+      "clean_macro_f1": 0.7509610663552634,
+      "drifted_macro_f1": 0.6627574668879839
+    }
+  },
+  "gain": {
+    "clean_macro_f1": 0.0102857672336234,
+    "drifted_macro_f1": 0.19493484794147786
+  },
+  "rules": {
+    "min_macro_f1_gain": 0.0,
+    "min_drift_gain": 0.02
+  },
+  "criteria_met": true,
+  "registered_version": 3,
+  "alias": "champion",
+  "note": "Données nouvelles simulées : après la promotion, l'alias champion a été remis sur le modèle d'origine."
+}

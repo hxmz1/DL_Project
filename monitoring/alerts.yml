@@ -1,0 +1,23 @@
+groups:
+  - name: service
+    rules:
+      - alert: ApiDown
+        expr: up{job="api"} == 0
+        for: 1m
+        labels: {severity: critical}
+      - alert: HighErrorRate
+        expr: sum(rate(cv_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(cv_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels: {severity: critical}
+      - alert: SlowPredictions
+        expr: histogram_quantile(0.95, sum by (le) (rate(cv_request_latency_seconds_bucket{endpoint="/predict"}[5m]))) > 1
+        for: 5m
+        labels: {severity: warning}
+  - name: model
+    rules:
+      - alert: DataOrPredictionDrift
+        expr: cv_drift_alert == 1
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Drift signal {{ $labels.signal }} above its threshold"

@@ -25,7 +25,7 @@ from reportlab.platypus import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORTS = ("TASK3_REPORT", "TASK4_REPORT", "TASK5_REPORT")
+REPORTS = ("TASK3_REPORT", "TASK4_REPORT", "TASK5_REPORT", "FINAL_REPORT")
 FONTS = Path(matplotlib.get_data_path()) / "fonts" / "ttf"
 WIDTH = A4[0] - 4 * cm
 

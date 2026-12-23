@@ -43,3 +43,9 @@ Empreinte SHA-256 de `Resume.csv` : `816a7cd985a9a41e3ce8d1e83cb7e1beb1e854a89c1
 - Aucun attribut protégé annoté : équité non mesurable.
 - La modalité numérique est dérivée du texte.
 - Les caractéristiques extraites par règles sont approximatives (l'expérience est estimée à partir des dates et des mentions « N years »).
+
+## Données en production (tâche 6)
+
+Le service reçoit le texte d'un CV, qui peut contenir des données personnelles. Il est traité en mémoire et n'est pas écrit sur disque. Le journal de surveillance conserve seulement : identifiant aléatoire de requête, 33 valeurs numériques dérivées, projection en 16 dimensions de la représentation du texte, classe prédite, confiance, modalités absentes, part de mots inconnus et, s'il est fourni, l'identifiant de la bonne classe. Suppression après 30 jours.
+
+La référence de dérive embarquée avec le modèle contient le vocabulaire des mots présents dans au moins 3 CV d'entraînement, les variables numériques d'entraînement et les sorties de validation. Détails : [analyse des risques](RESPONSIBLE_AI.md).

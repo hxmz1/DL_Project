@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main, master]
+    tags: ["v*"]
   pull_request:
 
 jobs:
@@ -40,3 +41,75 @@ jobs:
         run: |
           dvc stage list
           dvc dag
+
+  image:
+    runs-on: ubuntu-latest
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    env:
+      API_IMAGE: ghcr.io/${{ github.repository_owner }}/cv-classifier-api
+      GIT_COMMIT: ${{ github.sha }}
+      BUNDLE_DIR: ./models/smoke_bundle
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Build a tiny random model (the real one needs the private data)
+        run: |
+          pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          python -c "from tests.serving_fixtures import make_bundle; make_bundle('models/smoke_bundle')"
+          chmod -R a+rX models/smoke_bundle
+      - name: Build the images
+        run: docker compose build api ui
+      - name: Test the image (/health and /predict)
+        run: |
+          docker compose up -d mlflow register api
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8010/health && break; sleep 5; done
+          curl -fs http://127.0.0.1:8010/health
+          curl -fs -X POST http://127.0.0.1:8010/predict -H 'Content-Type: application/json' \
+            -d '{"resume_text": "chef menu food kitchen experience"}'
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --tail 200
+      - name: Publish to GitHub Container Registry
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "$API_IMAGE" "$API_IMAGE:${{ github.sha }}"
+          docker push "$API_IMAGE:${{ github.sha }}"
+          docker push "$API_IMAGE:latest"
+
+  deploy:
+    # Deployment target is a local machine (docker compose): this job proves the published image deploys.
+    runs-on: ubuntu-latest
+    needs: image
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: read
+    env:
+      API_IMAGE: ghcr.io/${{ github.repository_owner }}/cv-classifier-api:${{ github.sha }}
+      BUNDLE_DIR: ./models/smoke_bundle
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build the test model
+        run: |
+          pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          python -c "from tests.serving_fixtures import make_bundle; make_bundle('models/smoke_bundle')"
+          chmod -R a+rX models/smoke_bundle
+      - name: Deploy the published image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker compose pull api
+          docker compose up -d --no-build mlflow register api
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8010/health && break; sleep 5; done
+          curl -fs http://127.0.0.1:8010/health

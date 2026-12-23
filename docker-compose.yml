@@ -1,0 +1,86 @@
+# docker compose up --build    (ports are bound to this machine only)
+name: cv-classifier
+
+x-app: &app
+  image: ${API_IMAGE:-cv-classifier-api:local}
+  build:
+    context: .
+    target: api
+    args:
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
+
+x-registry: &registry
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.16.2
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts --gunicorn-opts "--timeout 600"
+    ports: ["127.0.0.1:5010:5000"]
+    volumes: ["mlflow-data:/mlflow"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 5s
+      retries: 40
+
+  register:
+    <<: *app
+    command: ["python", "scripts/package_model.py", "--register-only", "--bundle", "/bundle"]
+    environment: *registry
+    volumes: ["${BUNDLE_DIR:-./models/serving_bundle}:/bundle:ro"]
+    depends_on:
+      mlflow: {condition: service_healthy}
+
+  api:
+    <<: *app
+    environment: *registry
+    ports: ["127.0.0.1:8010:8000"]
+    volumes: ["journal:/data"]
+    depends_on:
+      register: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  monitor:
+    <<: *app
+    command: ["python", "-m", "src.monitoring.service"]
+    environment:
+      <<: *registry
+      MONITOR_INTERVAL: "15"
+    volumes: ["journal:/data"]
+    healthcheck: {disable: true}
+    depends_on:
+      api: {condition: service_healthy}
+    restart: unless-stopped
+
+  ui:
+    image: cv-classifier-ui:local
+    build: {context: ., target: ui}
+    environment: {API_URL: "http://api:8000"}
+    ports: ["127.0.0.1:8510:8501"]
+    depends_on:
+      api: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro",
+              "./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro"]
+    ports: ["127.0.0.1:9095:9090"]
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes: ["./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro",
+              "./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro"]
+    ports: ["127.0.0.1:3010:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  mlflow-data:
+  journal:

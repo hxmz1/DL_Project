@@ -270,3 +270,15 @@ task5:
       robustness: 0.2
       latency: 0.15
       size: 0.15
+
+task6:
+  output_dir: reports/task6
+  bundle_dir: models/serving_bundle
+  monitoring:
+    window: 100          # requests evaluated together
+    retention_days: 30
+  api:
+    max_text_chars: 50000
+  retraining:
+    min_macro_f1_gain: 0.0   # challenger must not be worse on the clean reference set
+    min_drift_gain: 0.02     # and must be better on the drifted holdout

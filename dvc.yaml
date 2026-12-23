@@ -324,3 +324,71 @@ stages:
     metrics:
       - reports/task5/selection.json:
           cache: false
+
+  package_model:
+    cmd: python scripts/package_model.py
+    deps:
+      - models/task5_finetuned
+      - data/processed/splits
+      - data/processed/tabular
+      - data/interim/onet/occupations.csv
+      - data/interim/onet/task_statements.csv
+      - data/interim/onet/software_skills.csv
+      - scripts/package_model.py
+      - src/serving
+      - src/monitoring/drift.py
+    params:
+      - configs/params.yaml:
+          - task6.monitoring
+    outs:
+      - models/serving_bundle
+    metrics:
+      - reports/task6/packaging.json:
+          cache: false
+
+  drift_scenario:
+    cmd: python scripts/simulate_drift.py
+    deps:
+      - models/serving_bundle
+      - data/processed/splits/test.csv
+      - scripts/simulate_drift.py
+      - src/monitoring/drift.py
+    metrics:
+      - reports/task6/drift_scenario.json:
+          cache: false
+    outs:
+      - reports/task6/drift_scenario.png:
+          cache: false
+      - reports/task6/evidently_drift.html
+
+  retrain:
+    cmd: python scripts/retrain.py
+    deps:
+      - models/serving_bundle
+      - data/processed/splits
+      - data/processed/tabular
+      - scripts/retrain.py
+      - scripts/finetune_ablation.py
+    params:
+      - configs/params.yaml:
+          - task6.retraining
+          - task5.finetune
+    outs:
+      - models/challenger
+      - models/challenger_bundle
+    metrics:
+      - reports/task6/retraining.json:
+          cache: false
+
+  served_model_analysis:
+    cmd: python scripts/evaluate_served.py
+    deps:
+      - models/serving_bundle
+      - data/processed/splits/test.csv
+      - scripts/evaluate_served.py
+    metrics:
+      - reports/task6/served_model.json:
+          cache: false
+    outs:
+      - reports/task6/served_confusion.png:
+          cache: false
