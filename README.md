@@ -80,6 +80,14 @@ python scripts/run_fixture_pipeline.py
 
 La dernière commande exécute tout le pipeline sur des CV synthétiques (celle qu'utilise l'intégration continue).
 
+## Tâche 5 : évaluation, robustesse, explicabilité
+
+```powershell
+dvc repro select_model
+```
+
+Cette commande enchaîne l'optimisation Optuna (40 essais par modèle), l'évaluation sur 10 graines, la robustesse, les explications, la comparaison avec l'encodeur affiné et le choix du modèle final. Compter environ quatre heures sur CPU. Les résultats sont écrits dans `reports/task5/`.
+
 ## Organisation
 
 ```text
@@ -98,3 +106,4 @@ tests/            tests et fixtures synthétiques
 - Tâche 2 : [collecte des données](reports/T2_collecte.md)
 - Tâche 3 : [rapport PDF](reports/TASK3_REPORT.pdf)
 - Tâche 4 : [rapport PDF](reports/TASK4_REPORT.pdf)
+- Tâche 5 : [rapport PDF](reports/TASK5_REPORT.pdf), [démonstration](reports/TASK5_DEMO_SCRIPT.md)

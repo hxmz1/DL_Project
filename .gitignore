@@ -51,3 +51,5 @@ params.yaml
 # Resume PDFs and local backups stay on disk, out of Git (personal data)
 data/raw/kaggle/extracted/data/
 reports/backups/
+data/task5_cache/
+reports/task5/*.log

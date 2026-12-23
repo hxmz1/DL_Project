@@ -1,0 +1,67 @@
+{
+  "unimodal-texte": {
+    "encoder_lr": 0.00011721789936753085,
+    "head_lr": 0.0031198196902165838,
+    "weight_decay": 0.00017035752510284017,
+    "batch_size": 16,
+    "dim": 384,
+    "encoder_dropout": 0.33919394772942013,
+    "head_dropout": 0.14886357328603503,
+    "head_hidden": 256
+  },
+  "unimodal-tabulaire": {
+    "encoder_lr": 0.005399308585160723,
+    "head_lr": 0.00012318011813510768,
+    "weight_decay": 0.05873232799260202,
+    "batch_size": 64,
+    "dim": 128,
+    "encoder_dropout": 0.19515805189176552,
+    "head_dropout": 0.3466325741951626,
+    "head_hidden": 256
+  },
+  "fusion-simple-concat": {
+    "encoder_lr": 0.00017927281533502157,
+    "head_lr": 0.00015163831678588336,
+    "weight_decay": 0.02051470956847851,
+    "batch_size": 64,
+    "dim": 384,
+    "encoder_dropout": 0.002964177806173786,
+    "head_dropout": 0.43449277141935505,
+    "head_hidden": 256,
+    "modality_dropout": 0.43350706612376083,
+    "aux_weight": 0.3024204743823352,
+    "fusion_lr": 0.00515777159891159
+  },
+  "fusion-simple-late": {
+    "encoder_lr": 0.00013492834268013249,
+    "head_lr": 0.007902619549708232,
+    "weight_decay": 0.07886714129990492,
+    "batch_size": 16,
+    "dim": 128,
+    "encoder_dropout": 0.2475884550556351,
+    "head_dropout": 0.017194260557609198,
+    "head_hidden": 64,
+    "modality_dropout": 0.15585553804470548,
+    "aux_weight": 0.3120408127066865
+  },
+  "fusion-retenue": {
+    "encoder_lr": 0.00018032525968778517,
+    "head_lr": 0.0023200430013786476,
+    "weight_decay": 0.0983972155021068,
+    "batch_size": 64,
+    "dim": 384,
+    "encoder_dropout": 0.07019191592813276,
+    "head_dropout": 0.1625978764758455,
+    "head_hidden": 64,
+    "modality_dropout": 0.15974000045336795,
+    "aux_weight": 0.13399598688898193,
+    "fusion_lr": 0.00025796925817150385
+  },
+  "tfidf-logreg": {
+    "max_features": 5000,
+    "ngram_max": 2,
+    "min_df": 3,
+    "sublinear_tf": true,
+    "C": 28.858962937735505
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "weights": {
+    "performance": 0.5,
+    "robustness": 0.2,
+    "latency": 0.15,
+    "size": 0.15
+  },
+  "candidates": {
+    "unimodal-texte": {
+      "validation_macro_f1": 0.5403901801377335,
+      "robustness_macro_f1": 0.47627955120340304,
+      "size_mb": 254.724458694458,
+      "p50_ms": 228.1144000007771,
+      "p95_ms": 344.96778499305947,
+      "parameters": 401304,
+      "score": 0.5086737719269928
+    },
+    "unimodal-tabulaire": {
+      "validation_macro_f1": 0.4641778906210381,
+      "robustness_macro_f1": 0.3718358491198399,
+      "size_mb": 0.23765182495117188,
+      "p50_ms": 4.758499999297783,
+      "p95_ms": 6.0659049995592795,
+      "parameters": 61080,
+      "score": 0.6081584408247629
+    },
+    "fusion-simple-concat": {
+      "validation_macro_f1": 0.5333481544327132,
+      "robustness_macro_f1": 0.48149094458506186,
+      "size_mb": 256.1387195587158,
+      "p50_ms": 243.27910000283737,
+      "p95_ms": 365.1120499969693,
+      "parameters": 770760,
+      "score": 0.5053687694485439
+    },
+    "fusion-simple-late": {
+      "validation_macro_f1": 0.5085224970061243,
+      "robustness_macro_f1": 0.48496579899103653,
+      "size_mb": 253.73192596435547,
+      "p50_ms": 244.92155000916682,
+      "p95_ms": 369.991334999213,
+      "parameters": 139952,
+      "score": 0.48945958170117154
+    },
+    "fusion-retenue": {
+      "validation_macro_f1": 0.49643459586956595,
+      "robustness_macro_f1": 0.45876176245258166,
+      "size_mb": 255.83415985107422,
+      "p50_ms": 245.52959999709856,
+      "p95_ms": 363.91772001370555,
+      "parameters": 691080,
+      "score": 0.4735467422271976
+    },
+    "unimodal-texte-affine": {
+      "validation_macro_f1": 0.7164642213727594,
+      "robustness_macro_f1": 0.6405835737855258,
+      "size_mb": 254.722993850708,
+      "p50_ms": 129.580149994581,
+      "p95_ms": 147.31746999896131,
+      "parameters": 7489176,
+      "score": 0.6776264392754625
+    },
+    "fusion-retenue-affine": {
+      "validation_macro_f1": 0.7335358527463791,
+      "robustness_macro_f1": 0.6822924155568536,
+      "size_mb": 255.83269500732422,
+      "p50_ms": 137.65480001165997,
+      "p95_ms": 152.92367501242552,
+      "parameters": 7778952,
+      "score": 0.7014389983108149
+    },
+    "tfidf-logreg": {
+      "validation_macro_f1": 0.6891026657105906,
+      "robustness_macro_f1": 0.6279884677566762,
+      "size_mb": 1.1054582595825195,
+      "p50_ms": 0.9434500097995624,
+      "p95_ms": 1.3249899842776356,
+      "parameters": 120024,
+      "score": 0.836041978436502
+    }
+  },
+  "selected": "tfidf-logreg",
+  "compression": {
+    "float32": {
+      "test_macro_f1": 0.45352382718530665,
+      "encoder_size_mb": 253.19016456604004,
+      "p50_ms": 259.969650011044,
+      "p95_ms": 384.0632449981058
+    },
+    "int8 dynamique": {
+      "test_macro_f1": 0.38039160246623954,
+      "encoder_size_mb": 131.71743202209473,
+      "p50_ms": 189.59080000058748,
+      "p95_ms": 269.47715998539934
+    }
+  },
+  "hardware": {
+    "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "threads": 8,
+    "gpu": false
+  },
+  "registry": {
+    "name": "cv-category-classifier",
+    "version": 2
+  }
+}

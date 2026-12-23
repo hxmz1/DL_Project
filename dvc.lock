@@ -741,3 +741,339 @@ stages:
       md5: ef632401bd6c61b21538fd0b622c8abb.dir
       size: 847235
       nfiles: 11
+  optimize:
+    cmd: python scripts/optimize.py
+    deps:
+    - path: data/features
+      hash: md5
+      md5: f86f5a3462589b2615e5f4a1c5beef66.dir
+      size: 13016316
+      nfiles: 3
+    - path: data/processed/splits/train.csv
+      hash: md5
+      md5: bab7acdd7111655faf1706850d606bf6
+      size: 38538450
+    - path: data/processed/splits/validation.csv
+      hash: md5
+      md5: 7dd6146bf6f1cae44bc5061681a45731
+      size: 8047109
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: scripts/optimize.py
+      hash: md5
+      md5: 2a43a986fce06faf79a43d486e85b353
+      size: 7564
+    - path: src/data
+      hash: md5
+      md5: 3628621bc25e37756398a7ce725a1eef.dir
+      size: 44729
+      nfiles: 9
+    - path: src/evaluation
+      hash: md5
+      md5: 96b2b512dc28d93c8a56d7dfb86d8e55.dir
+      size: 10058
+      nfiles: 3
+    - path: src/models
+      hash: md5
+      md5: 52f54c6ae5ee4318a0253a0a56ac350b.dir
+      size: 47807
+      nfiles: 16
+    - path: src/training
+      hash: md5
+      md5: 77906ef845c6d430e113ed176e450169.dir
+      size: 15491
+      nfiles: 3
+    params:
+      configs/params.yaml:
+        experiments.variants:
+          unimodal-texte:
+            model.modalities:
+            - text
+          unimodal-tabulaire:
+            model.modalities:
+            - tabular
+          fusion-simple-concat:
+            model.fusion.name: concat
+          fusion-simple-late:
+            model.fusion.name: late
+          fusion-retenue:
+            model.fusion.name: gated
+        task5.optimization:
+          experiment: task5_optuna
+          trials_per_model: 40
+          sampler_seed: 42
+          training_seed: 42
+    outs:
+    - path: reports/task5/best_params.json
+      hash: md5
+      md5: 0e35c345203270b7bd06e5bc31391204
+      size: 2021
+    - path: reports/task5/hyperparameter_importance.png
+      hash: md5
+      md5: ca01d68f25314a537dcd6c8778b7bca3
+      size: 66539
+    - path: reports/task5/optimization.json
+      hash: md5
+      md5: 460f4410901a0a35aacae1d8f7ce52f9
+      size: 3546
+    - path: reports/task5/optimization_history.png
+      hash: md5
+      md5: ef227ec083469d341dda59b3700de597
+      size: 100034
+  final_evaluation:
+    cmd: python scripts/final_evaluation.py
+    deps:
+    - path: data/features
+      hash: md5
+      md5: f86f5a3462589b2615e5f4a1c5beef66.dir
+      size: 13016316
+      nfiles: 3
+    - path: data/processed/splits
+      hash: md5
+      md5: 94e9ac00e9df4ab8f885a18a02208b10.dir
+      size: 55079368
+      nfiles: 4
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: reports/task5/best_params.json
+      hash: md5
+      md5: 0e35c345203270b7bd06e5bc31391204
+      size: 2021
+    - path: scripts/final_evaluation.py
+      hash: md5
+      md5: ab281e5d78211afee7d0825067125ca0
+      size: 11880
+    - path: src/data
+      hash: md5
+      md5: 3628621bc25e37756398a7ce725a1eef.dir
+      size: 44729
+      nfiles: 9
+    - path: src/evaluation
+      hash: md5
+      md5: 96b2b512dc28d93c8a56d7dfb86d8e55.dir
+      size: 10058
+      nfiles: 3
+    - path: src/models
+      hash: md5
+      md5: 52f54c6ae5ee4318a0253a0a56ac350b.dir
+      size: 47807
+      nfiles: 16
+    - path: src/training
+      hash: md5
+      md5: 77906ef845c6d430e113ed176e450169.dir
+      size: 15491
+      nfiles: 3
+    params:
+      configs/params.yaml:
+        task5.bootstrap_samples: 2000
+        task5.seeds:
+        - 42
+        - 43
+        - 44
+        - 45
+        - 46
+        - 47
+        - 48
+        - 49
+        - 50
+        - 51
+    outs:
+    - path: models/task5
+      hash: md5
+      md5: 83ce374ba366bc2027e1cbe21f4b59e3.dir
+      size: 8301416
+      nfiles: 5
+    - path: reports/task5/ablations.json
+      hash: md5
+      md5: 12b18a7e18806bfd3eb9be484fdf08a4
+      size: 8667
+    - path: reports/task5/evaluation.json
+      hash: md5
+      md5: 10e842c6e40eae0cde64c5a3b7c24607
+      size: 6115
+  robustness:
+    cmd: python scripts/robustness.py
+    deps:
+    - path: data/processed/splits
+      hash: md5
+      md5: 94e9ac00e9df4ab8f885a18a02208b10.dir
+      size: 55079368
+      nfiles: 4
+    - path: models/task5
+      hash: md5
+      md5: 83ce374ba366bc2027e1cbe21f4b59e3.dir
+      size: 8301416
+      nfiles: 5
+    - path: reports/task5/best_params.json
+      hash: md5
+      md5: 0e35c345203270b7bd06e5bc31391204
+      size: 2021
+    - path: scripts/robustness.py
+      hash: md5
+      md5: ca430a1e6eedc2d73ce39d4bf3bafd58
+      size: 11270
+    params:
+      configs/params.yaml:
+        task5.robustness:
+          missing_rates:
+          - 0.0
+          - 0.25
+          - 0.5
+          - 1.0
+          mask_draws: 5
+          typo_rates:
+          - 0.0
+          - 0.05
+          - 0.1
+          - 0.2
+          kept_text:
+          - 1.0
+          - 0.5
+          - 0.25
+          - 0.1
+          tabular_noise:
+          - 0.0
+          - 0.25
+          - 0.5
+          - 1.0
+          - 2.0
+          outlier_rates:
+          - 0.0
+          - 0.05
+          - 0.1
+          - 0.25
+    outs:
+    - path: reports/task5/robustness.json
+      hash: md5
+      md5: 0bdcb476639e7cab5f4b5c1d0b20206d
+      size: 8090
+    - path: reports/task5/robustness.png
+      hash: md5
+      md5: 4b46d96050f977a39198027a0fab3d74
+      size: 219270
+  explain:
+    cmd: python scripts/explain.py
+    deps:
+    - path: data/processed/splits/test.csv
+      hash: md5
+      md5: 04a1df8332f1e9854ad1d60dcda8e541
+      size: 8491501
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: models/task5
+      hash: md5
+      md5: 83ce374ba366bc2027e1cbe21f4b59e3.dir
+      size: 8301416
+      nfiles: 5
+    - path: scripts/explain.py
+      hash: md5
+      md5: 570d3f79ec52ac14945a98f4e0e443d6
+      size: 17647
+    params:
+      configs/params.yaml:
+        task5.explain:
+          examples: 20
+          ig_steps: 12
+          sanity_examples: 8
+          permutation_repeats: 10
+    outs:
+    - path: reports/task5/explainability.json
+      hash: md5
+      md5: 1dd810c29cafbd48c45445d3846ddbda
+      size: 17330
+  finetune_ablation:
+    cmd: python scripts/finetune_ablation.py
+    deps:
+    - path: data/processed/splits
+      hash: md5
+      md5: 94e9ac00e9df4ab8f885a18a02208b10.dir
+      size: 55079368
+      nfiles: 4
+    - path: data/processed/tabular
+      hash: md5
+      md5: 080f528e504ed0e39cadead9fd461339.dir
+      size: 1322136
+      nfiles: 3
+    - path: reports/task5/best_params.json
+      hash: md5
+      md5: 0e35c345203270b7bd06e5bc31391204
+      size: 2021
+    - path: scripts/finetune_ablation.py
+      hash: md5
+      md5: 2bb96f512e58859cfb7198e6597e9e33
+      size: 7993
+    - path: src/models
+      hash: md5
+      md5: 52f54c6ae5ee4318a0253a0a56ac350b.dir
+      size: 47807
+      nfiles: 16
+    params:
+      configs/params.yaml:
+        task5.finetune:
+          max_length: 512
+          batch_size: 16
+          epochs: 8
+          patience: 3
+          seeds:
+          - 42
+          - 43
+          - 44
+        task5.finetuned_dir: models/task5_finetuned
+    outs:
+    - path: models/task5_finetuned
+      hash: md5
+      md5: 442086ff76aa8199046b9681a2d26037.dir
+      size: 61098348
+      nfiles: 2
+    - path: reports/task5/finetune.json
+      hash: md5
+      md5: 1c9c910286cce2afd01e5b399bdf9d90
+      size: 3081
+  select_model:
+    cmd: python scripts/select_model.py
+    deps:
+    - path: data/processed/splits
+      hash: md5
+      md5: 94e9ac00e9df4ab8f885a18a02208b10.dir
+      size: 55079368
+      nfiles: 4
+    - path: models/task5
+      hash: md5
+      md5: 83ce374ba366bc2027e1cbe21f4b59e3.dir
+      size: 8301416
+      nfiles: 5
+    - path: models/task5_finetuned
+      hash: md5
+      md5: 442086ff76aa8199046b9681a2d26037.dir
+      size: 61098348
+      nfiles: 2
+    - path: reports/task5/best_params.json
+      hash: md5
+      md5: 0e35c345203270b7bd06e5bc31391204
+      size: 2021
+    - path: scripts/select_model.py
+      hash: md5
+      md5: afbb4af8b17d5fdb64f63df981773771
+      size: 11752
+    params:
+      configs/params.yaml:
+        task5.selection:
+          weights:
+            performance: 0.5
+            robustness: 0.2
+            latency: 0.15
+            size: 0.15
+    outs:
+    - path: reports/task5/selection.json
+      hash: md5
+      md5: ff631214c77b27bdf295481287bc9973
+      size: 3284

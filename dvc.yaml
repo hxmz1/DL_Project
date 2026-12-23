@@ -210,3 +210,117 @@ stages:
     plots:
       - reports/plots/comparison:
           cache: false
+
+  optimize:
+    cmd: python scripts/optimize.py
+    deps:
+      - data/processed/splits/train.csv
+      - data/processed/splits/validation.csv
+      - data/processed/tabular
+      - data/features
+      - scripts/optimize.py
+      - src/evaluation
+      - src/training
+      - src/models
+      - src/data
+    params:
+      - configs/params.yaml:
+          - task5.optimization
+          - experiments.variants
+    outs:
+      - reports/task5/best_params.json:
+          cache: false
+      - reports/task5/optimization.json:
+          cache: false
+      - reports/task5/optimization_history.png:
+          cache: false
+      - reports/task5/hyperparameter_importance.png:
+          cache: false
+
+  final_evaluation:
+    cmd: python scripts/final_evaluation.py
+    deps:
+      - reports/task5/best_params.json
+      - data/processed/splits
+      - data/processed/tabular
+      - data/features
+      - scripts/final_evaluation.py
+      - src/evaluation
+      - src/training
+      - src/models
+      - src/data
+    params:
+      - configs/params.yaml:
+          - task5.seeds
+          - task5.bootstrap_samples
+    metrics:
+      - reports/task5/evaluation.json:
+          cache: false
+      - reports/task5/ablations.json:
+          cache: false
+    outs:
+      - models/task5
+
+  robustness:
+    cmd: python scripts/robustness.py
+    deps:
+      - models/task5
+      - reports/task5/best_params.json
+      - data/processed/splits
+      - scripts/robustness.py
+    params:
+      - configs/params.yaml:
+          - task5.robustness
+    metrics:
+      - reports/task5/robustness.json:
+          cache: false
+    outs:
+      - reports/task5/robustness.png:
+          cache: false
+
+  explain:
+    cmd: python scripts/explain.py
+    deps:
+      - models/task5
+      - data/processed/splits/test.csv
+      - data/processed/tabular
+      - scripts/explain.py
+    params:
+      - configs/params.yaml:
+          - task5.explain
+    metrics:
+      - reports/task5/explainability.json:
+          cache: false
+
+  finetune_ablation:
+    cmd: python scripts/finetune_ablation.py
+    deps:
+      - reports/task5/best_params.json
+      - data/processed/splits
+      - data/processed/tabular
+      - scripts/finetune_ablation.py
+      - src/models
+    params:
+      - configs/params.yaml:
+          - task5.finetune
+          - task5.finetuned_dir
+    outs:
+      - models/task5_finetuned
+    metrics:
+      - reports/task5/finetune.json:
+          cache: false
+
+  select_model:
+    cmd: python scripts/select_model.py
+    deps:
+      - models/task5
+      - models/task5_finetuned
+      - reports/task5/best_params.json
+      - data/processed/splits
+      - scripts/select_model.py
+    params:
+      - configs/params.yaml:
+          - task5.selection
+    metrics:
+      - reports/task5/selection.json:
+          cache: false

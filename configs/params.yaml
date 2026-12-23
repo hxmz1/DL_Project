@@ -233,3 +233,40 @@ experiments:
       model.fusion.name: late
     fusion-retenue:
       model.fusion.name: gated
+task5:
+  output_dir: reports/task5
+  models_dir: models/task5
+  finetuned_dir: models/task5_finetuned
+  cache_dir: data/task5_cache
+  optimization:
+    experiment: task5_optuna
+    trials_per_model: 40
+    sampler_seed: 42
+    training_seed: 42
+  seeds: [42, 43, 44, 45, 46, 47, 48, 49, 50, 51]
+  bootstrap_samples: 2000
+  robustness:
+    missing_rates: [0.0, 0.25, 0.5, 1.0]
+    mask_draws: 5
+    typo_rates: [0.0, 0.05, 0.1, 0.2]
+    kept_text: [1.0, 0.5, 0.25, 0.1]
+    tabular_noise: [0.0, 0.25, 0.5, 1.0, 2.0]
+    outlier_rates: [0.0, 0.05, 0.1, 0.25]
+  explain:
+    examples: 20
+    ig_steps: 12
+    sanity_examples: 8
+    permutation_repeats: 10
+  finetune:
+    max_length: 512
+    batch_size: 16
+    epochs: 8
+    patience: 3
+    seeds: [42, 43, 44]
+  selection:
+    # Declared before the final comparison; all criteria are read on validation or measured on CPU.
+    weights:
+      performance: 0.5
+      robustness: 0.2
+      latency: 0.15
+      size: 0.15

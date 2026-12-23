@@ -1,0 +1,105 @@
+{
+  "errors": 189,
+  "accuracy_by_length_quartile": [
+    {
+      "quartile": 1,
+      "n": 95,
+      "max_words": 641,
+      "accuracy": 0.5473684210526316
+    },
+    {
+      "quartile": 2,
+      "n": 93,
+      "max_words": 741,
+      "accuracy": 0.46236559139784944
+    },
+    {
+      "quartile": 3,
+      "n": 94,
+      "max_words": 931,
+      "accuracy": 0.5
+    },
+    {
+      "quartile": 4,
+      "n": 94,
+      "max_words": 5080,
+      "accuracy": 0.4787234042553192
+    }
+  ],
+  "accuracy_when_unimodal_models_agree": {
+    "n": 218,
+    "accuracy": 0.6697247706422018
+  },
+  "accuracy_when_unimodal_models_disagree": {
+    "n": 158,
+    "accuracy": 0.25949367088607594
+  },
+  "errors_where_no_unimodal_model_is_right": 145,
+  "errors_where_a_unimodal_model_is_right": 44,
+  "most_confident_errors": [
+    {
+      "id": "17165107",
+      "true": "ADVOCATE",
+      "predicted": "FITNESS",
+      "confidence": 0.9731206893920898,
+      "words": 566,
+      "start": "HEALTH COACH [lien] truefoodandwellness.com "
+    },
+    {
+      "id": "21060367",
+      "true": "ARTS",
+      "predicted": "CHEF",
+      "confidence": 0.9465203881263733,
+      "words": 764,
+      "start": "CULINARY ARTS INSTRUCTOR Executive Profile I am seeking a responsible "
+    },
+    {
+      "id": "16962067",
+      "true": "ARTS",
+      "predicted": "TEACHER",
+      "confidence": 0.9227945804595947,
+      "words": 738,
+      "start": "AS K-12 PRINCIPAL Professional Summary Committed and passionate, K-12 "
+    },
+    {
+      "id": "35579812",
+      "true": "HEALTHCARE",
+      "predicted": "CHEF",
+      "confidence": 0.9202543497085571,
+      "words": 708,
+      "start": "DINING SERVICES COORDINATOR Professional Summary I have worked in fine"
+    },
+    {
+      "id": "47603843",
+      "true": "CHEF",
+      "predicted": "AVIATION",
+      "confidence": 0.9192134737968445,
+      "words": 321,
+      "start": "HEAD CHEF Summary I am currently a student focused on earning a B.A. i"
+    },
+    {
+      "id": "22946204",
+      "true": "AUTOMOBILE",
+      "predicted": "ENGINEERING",
+      "confidence": 0.9079510569572449,
+      "words": 738,
+      "start": "Highlights Prog. Languages: C (5+ yrs), Python (3+ yrs), Java (3+ yrs)"
+    },
+    {
+      "id": "86828820",
+      "true": "ENGINEERING",
+      "predicted": "DESIGNER",
+      "confidence": 0.9018079042434692,
+      "words": 669,
+      "start": "ENGINEERING MANAGER Profile Dedicated [job title] with excellent techn"
+    },
+    {
+      "id": "14413257",
+      "true": "APPAREL",
+      "predicted": "DESIGNER",
+      "confidence": 0.9002349376678467,
+      "words": 788,
+      "start": "OWNER SENIOR GRAPHIC DESIGNER / UX DESIGNER / APP DEVELOPER LINKSLINKS"
+    }
+  ]
+}
