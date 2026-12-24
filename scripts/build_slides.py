@@ -91,6 +91,12 @@ def main() -> None:
            "/predict, /explain, /feedback, /health, /model-info, /metrics ; validation stricte"],
           table=[["Requêtes simultanées", "p50 (ms)", "p95 (ms)", "Requêtes/s"], ["1", "183", "234", "5,3"],
                  ["4", "428", "538", "9,2"], ["8", "899", "1 195", "8,9"]])
+    slide(deck, "Interface : aider à douter",
+          ["Trois catégories les plus probables, au lieu d'une seule réponse",
+           "Avertissements : confiance < 0,7, CV qui n'est pas en anglais, CV lu en partie",
+           "Correction par l'utilisateur, envoyée à /feedback",
+           "Vu à l'essai : un développeur web est mal classé (classe informatique surtout réseau et support)"],
+          notes="CV en français : DIGITAL-MEDIA 30 %. CV logiciel en anglais : ENGINEERING 60 %, informatique 25 %.")
     slide(deck, "Conteneurs et CI/CD",
           ["Image en plusieurs étapes, versions figées, utilisateur sans privilèges, modèle hors de l'image",
            "docker compose : MLflow, API, interface, moniteur, Prometheus, Grafana",

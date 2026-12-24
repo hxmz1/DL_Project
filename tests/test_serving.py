@@ -97,3 +97,36 @@ def test_bundle_option_is_where_the_package_is_built(tmp_path, monkeypatch):
     package_model.main(["--no-register", "--bundle", str(tmp_path)])
 
     assert written == [tmp_path]
+
+
+ENGLISH = "I have worked in the kitchen of a restaurant for ten years and I am skilled with the menu and the food. " * 2
+FRENCH = "Développeuse web junior avec une première expérience dans la création d'applications et une bonne maîtrise. " * 3
+
+
+def test_the_three_most_probable_classes_are_returned_in_order(predictor):
+    result = predictor.predict(text=CV)
+    probabilities = [item["probability"] for item in result["top"]]
+    assert len(result["top"]) == 3 and probabilities == sorted(probabilities, reverse=True)
+    assert result["top"][0] == {"label": result["prediction"], "probability": result["confidence"]}
+
+
+@pytest.mark.parametrize("text, code, expected", [
+    (FRENCH, "not_english", True),
+    (ENGLISH, "not_english", False),
+    ("Skills menu food kitchen", "not_english", False),  # too short to tell
+    ("chef " * 600, "text_truncated", True),
+    (ENGLISH, "text_truncated", False),
+])
+def test_warnings_about_the_text(predictor, text, code, expected):
+    assert (code in predictor.predict(text=text)["warnings"]) is expected
+
+
+def test_low_confidence_is_flagged_below_70_percent(predictor):
+    result = predictor.predict(text=CV)  # a random model is never sure among three classes
+    assert result["confidence"] < 0.7 and "low_confidence" in result["warnings"]
+
+
+def test_share_of_the_text_the_model_reads(predictor):
+    assert predictor.predict(text=ENGLISH)["text_read_share"] == 1.0
+    assert predictor.predict(text="chef " * 1020)["text_read_share"] == pytest.approx(0.5, abs=0.01)
+    assert predictor.predict(features=predictor.derive_features(CV))["text_read_share"] is None

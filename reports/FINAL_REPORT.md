@@ -403,7 +403,7 @@ L'API charge la version désignée par l'alias `champion` du registre, jamais un
 
 | Point d'accès | Rôle |
 |---|---|
-| `POST /predict` | catégorie, confiance, version, modalités utilisées et absentes, latence, identifiant de requête |
+| `POST /predict` | catégorie, confiance, trois catégories les plus probables, avertissements, version, modalités utilisées et absentes, latence, identifiant de requête |
 | `POST /explain` | contribution de Shapley de chaque modalité, mots et variables les plus influents |
 | `POST /feedback` | bonne catégorie d'une requête passée, pour mesurer la qualité réelle |
 | `GET /health` | état du service et version chargée |
@@ -414,6 +414,10 @@ Exemple de réponse :
 
 ```text
 {"prediction": "CHEF", "confidence": 0.98,
+ "top": [{"label": "CHEF", "probability": 0.98},
+         {"label": "CONSTRUCTION", "probability": 0.003},
+         {"label": "FINANCE", "probability": 0.003}],
+ "warnings": [], "text_read_share": 1.0,
  "modalities_used": ["text", "tabular"], "missing_modalities": [],
  "structured_source": "derived_from_text",
  "model_version": "cv-fusion:1", "latency_ms": 49.9, "request_id": "fa97905e..."}
@@ -434,6 +438,10 @@ class Modalities(BaseModel):
 ```
 
 Les tests utilisent le client de test de FastAPI avec un modèle minuscule construit à la volée, sans téléchargement : cas nominal, modalité absente, six formes d'entrée invalide, santé et informations, explication, retour d'étiquette et métriques.
+
+**Interface.** Elle affiche les trois catégories les plus probables et trois avertissements calculés par l'API : confiance inférieure à 0,7, texte qui ne semble pas en anglais, CV plus long que les 512 tokens lus. Elle permet de signaler la bonne catégorie, envoyée à `/feedback`, et donne aux variables structurées des noms lisibles. La détection de l'anglais compte les mots-outils courants (moins de 5 % déclenche l'avertissement, à partir de 30 mots) : un seul CV sur les 2 483 du projet passe sous ce seuil. C'est une heuristique, qui peut se tromper sur un CV anglais fait uniquement de listes.
+
+Deux CV fictifs saisis dans l'interface montrent pourquoi ces avertissements sont utiles. Un CV de développeuse web en français est classé DIGITAL-MEDIA à 30 %. Un CV d'ingénieur logiciel en anglais est classé ENGINEERING à 60 %, avec INFORMATION-TECHNOLOGY en deuxième à 25 %, et le modèle n'en lit que le début. Dans les CV d'entraînement, la classe informatique décrit surtout des profils réseau et support : sur 84, le mot « react » n'apparaît que dans 2 et « node.js » dans aucun.
 
 ### 7.3 Performances
 
@@ -475,6 +483,8 @@ La cible choisie est une **machine locale**, acceptée par le sujet. Le modèle 
 L'image de l'API occupe environ 2,1 Go sur disque (445 Mo compressés), principalement à cause de PyTorch et des bibliothèques scientifiques ; celle de l'interface, 0,85 Go. Le premier démarrage a échoué : le script d'enregistrement importait, à travers le code d'entraînement, une bibliothèque de tracé absente de l'image de service. Les tests locaux, exécutés dans l'environnement complet, ne pouvaient pas le voir. L'import a été déplacé, et c'est la raison pour laquelle la CI construit et interroge réellement l'image.
 
 ![Interface de démonstration : prédiction et explication d'un CV d'exemple](task6/captures/ui_explain.png)
+
+![Interface de démonstration : les trois catégories les plus probables et la correction](task6/captures/ui.png)
 
 ![Registre MLflow : le modèle cv-fusion](task6/captures/mlflow.png)
 

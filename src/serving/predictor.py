@@ -8,6 +8,7 @@ pooling). The structured modality is either supplied by the caller or derived fr
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +21,20 @@ from src.models import MultimodalModel
 from src.preprocessing.text_preprocessing import normalize_whitespace
 
 NAMES = ("text", "tabular")
+# Below this the class is right far less often (task 6 analysis: 91 % of answers right from 0.7).
+LOW_CONFIDENCE = 0.7
+# Frequent English words that French does not share. Under 5 % of them, only one CV out of the
+# 2 483 of the project: such a text is very likely not in English.
+ENGLISH_WORDS = frozenset({"the", "and", "of", "to", "in", "for", "with", "an", "at", "is", "are", "was", "were",
+                           "by", "from", "or", "my", "this", "that", "have", "has", "be"})
+ENGLISH_MIN_SHARE, ENGLISH_MIN_WORDS = 0.05, 30
+
+
+def looks_english(text: str) -> bool:
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    if len(words) < ENGLISH_MIN_WORDS:
+        return True
+    return sum(word in ENGLISH_WORDS for word in words) / len(words) >= ENGLISH_MIN_SHARE
 
 
 class Predictor:
@@ -51,6 +66,11 @@ class Predictor:
     def tokenize(self, text: str) -> dict[str, torch.Tensor]:
         return self.tokenizer(normalize_whitespace(text), truncation=True,
                               max_length=self.manifest["max_length"], return_tensors="pt")
+
+    def read_share(self, text: str) -> float:
+        """Share of the tokens of the text that fits in the input of the model."""
+        length = len(self.tokenizer(normalize_whitespace(text), verbose=False)["input_ids"])
+        return min(1.0, self.manifest["max_length"] / length)
 
     def check_features(self, features: dict[str, float]) -> None:
         unknown = sorted(set(features) - set(self.feature_names))
@@ -112,7 +132,16 @@ class Predictor:
             probability = self._forward(vector, table, bool(text), bool(features)).softmax(dim=-1)
         best = int(probability.argmax())
         used = [name for name, value in zip(NAMES, (text, features)) if value]
+        ranked = probability.argsort(descending=True, stable=True)[:3].tolist()
+        share = self.read_share(text) if text else None
+        warnings = [code for code, raised in (
+            ("low_confidence", float(probability[best]) < LOW_CONFIDENCE),
+            ("not_english", bool(text) and not looks_english(text)),
+            ("text_truncated", share is not None and share < 1),
+        ) if raised]
         return {"prediction": self.labels[best], "confidence": float(probability[best]),
+                "top": [{"label": self.labels[i], "probability": float(probability[i])} for i in ranked],
+                "warnings": warnings, "text_read_share": share,
                 "modalities_used": used, "missing_modalities": [n for n in NAMES if n not in used],
                 "structured_source": source,
                 # Not returned by the API; kept by the drift monitor instead of the raw text.

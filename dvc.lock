@@ -1117,8 +1117,8 @@ stages:
       size: 6479
     - path: src/serving
       hash: md5
-      md5: 6eff66f107cbf97eac5be2dedb14ce5f.dir
-      size: 22009
+      md5: 69f83a996039f4d70b140ef15c1cb2d1.dir
+      size: 23661
       nfiles: 5
     params:
       configs/params.yaml:
